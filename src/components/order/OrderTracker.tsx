@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react"
 import { StatusChip } from "@/components/account/ui"
+import { DownloadInvoiceButton } from "@/components/order/DownloadInvoiceButton"
 import { cn } from "@/lib/cn"
 import { formatINR } from "@/lib/format"
 
@@ -17,6 +18,8 @@ export type TrackPayload = {
   subtotal?: number
   discount?: number
   shippingFee?: number
+  tax?: number
+  couponCode?: string
   createdAt?: string
   shipping?: {
     name?: string
@@ -27,7 +30,7 @@ export type TrackPayload = {
     state?: string
     pincode?: string
   }
-  lines?: { name?: string; quantity?: number; price?: number; image?: string }[]
+  lines?: { name?: string; quantity?: number; price?: number; image?: string; sku?: string }[]
   cancelled?: boolean
   steps: { key: string; label: string; done: boolean; current: boolean; at?: string }[]
   events: { key: string; title: string; detail: string; at?: string }[]
@@ -48,21 +51,33 @@ export function OrderTracker({
   track,
   tab,
   onTab,
+  phone,
 }: {
   track: TrackPayload
   tab: "details" | "track"
   onTab: (tab: "details" | "track") => void
+  phone?: string
 }) {
   const current = track.events.find((e) => e.key === track.steps.find((s) => s.current)?.key) ?? track.events.at(-1)
 
   return (
     <div className="overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-sage-100">
-      <div className="flex items-center justify-between gap-3 border-b border-sage-50 px-5 py-4 md:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sage-50 px-5 py-4 md:px-6">
         <div className="min-w-0">
           <p className="text-[11px] tracking-[0.14em] text-ink/40 uppercase">Order</p>
           <p className="truncate text-lg text-ink">#{track.orderNumber}</p>
         </div>
-        <StatusChip status={track.status} />
+        <div className="flex shrink-0 items-center gap-2">
+          <DownloadInvoiceButton
+            orderNumber={track.orderNumber}
+            status={track.status}
+            paymentStatus={track.paymentStatus}
+            phone={phone}
+            size="sm"
+            variant="outline"
+          />
+          <StatusChip status={track.status} />
+        </div>
       </div>
 
       <div className="flex gap-1 px-5 pt-3 md:px-6">
@@ -161,8 +176,30 @@ export function OrderTracker({
               ) : null}
               {(track.discount ?? 0) > 0 ? (
                 <div className="flex justify-between text-sage-700">
-                  <dt>Discount</dt>
+                  <dt>{track.couponCode ? `Coupon ${track.couponCode}` : "Discount"}</dt>
                   <dd>−{formatINR(track.discount ?? 0)}</dd>
+                </div>
+              ) : (
+                <div className="flex justify-between text-ink/55">
+                  <dt>Discount</dt>
+                  <dd>{formatINR(0)}</dd>
+                </div>
+              )}
+              {(track.shippingFee ?? 0) > 0 ? (
+                <div className="flex justify-between text-ink/55">
+                  <dt>Shipping</dt>
+                  <dd>{formatINR(track.shippingFee ?? 0)}</dd>
+                </div>
+              ) : (
+                <div className="flex justify-between text-ink/55">
+                  <dt>Shipping</dt>
+                  <dd>Free</dd>
+                </div>
+              )}
+              {(track.tax ?? 0) > 0 ? (
+                <div className="flex justify-between text-ink/55">
+                  <dt>Tax</dt>
+                  <dd>{formatINR(track.tax ?? 0)}</dd>
                 </div>
               ) : null}
               <div className="flex justify-between font-medium">

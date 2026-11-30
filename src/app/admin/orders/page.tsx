@@ -15,6 +15,7 @@ import {
   statusTone,
   Thumb,
 } from "@/components/admin/ui"
+import { DownloadInvoiceButton } from "@/components/order/DownloadInvoiceButton"
 import { api } from "@/lib/client"
 import { formatINR } from "@/lib/format"
 
@@ -121,7 +122,7 @@ export default function AdminOrders() {
                   <th className="font-medium">Status</th>
                   <th className="font-medium">Pay</th>
                   <th className="font-medium">Total</th>
-                  <th />
+                  <th className="pr-4 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -162,51 +163,67 @@ export default function AdminOrders() {
                       </td>
                       <td className="font-medium">{formatINR(o.total)}</td>
                       <td className="pr-4">
-                        <button
-                          type="button"
-                          className="text-[12px] text-sage-700 hover:underline"
-                          onClick={() => setOpenId(openId === o._id ? null : o._id)}
-                        >
-                          {openId === o._id ? "Close" : "Details"}
-                        </button>
+                        <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                          <DownloadInvoiceButton
+                            orderNumber={o.orderNumber}
+                            status={o.status}
+                            paymentStatus={o.paymentStatus}
+                            appearance="inline"
+                            label="Invoice"
+                          />
+                          <span className="text-sage-100">|</span>
+                          <button
+                            type="button"
+                            className="text-[12px] font-medium text-sage-700 hover:underline"
+                            onClick={() => setOpenId(openId === o._id ? null : o._id)}
+                          >
+                            {openId === o._id ? "Close" : "Details"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                     {openId === o._id ? (
-                      <tr className="border-t border-sage-50 bg-sage-50/40">
-                        <td colSpan={7} className="px-4 py-4">
-                          <div className="grid gap-4 md:grid-cols-2">
-                            <ul className="space-y-2">
-                              {(o.lines ?? []).map((line, i) => (
-                                <li key={`${o._id}-line-${i}`} className="flex items-center gap-3">
-                                  <Thumb src={line.image} alt={line.name} />
-                                  <div className="flex-1">
-                                    {line.slug ? (
-                                      <a href={`/product/${line.slug}`} className="text-sm hover:text-sage-800 hover:underline" target="_blank" rel="noreferrer">
-                                        {line.name}
-                                      </a>
-                                    ) : (
-                                      <p className="text-sm">{line.name}</p>
-                                    )}
-                                    <p className="text-[12px] text-ink/45">
-                                      Qty {line.quantity} · {formatINR(line.price ?? 0)}
-                                    </p>
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
+                      <tr className="border-t border-sage-50 bg-ivory/70">
+                        <td colSpan={7} className="px-4 py-5">
+                          <div className="grid gap-6 lg:grid-cols-2">
                             <div>
-                              <p className="text-[12px] text-ink/50">
-                                Ship to {o.shipping?.city || "—"}
-                                {o.shipping?.state ? `, ${o.shipping.state}` : ""} {o.shipping?.pincode || ""}
-                              </p>
-                              <p className="mt-1 text-[12px] text-ink/50">{o.phone}</p>
+                              <p className="text-[11px] tracking-[0.16em] text-ink/40 uppercase">Items</p>
+                              <ul className="mt-3 space-y-2">
+                                {(o.lines ?? []).map((line, i) => (
+                                  <li key={`${o._id}-line-${i}`} className="flex items-center gap-3">
+                                    <Thumb src={line.image} alt={line.name} />
+                                    <div className="min-w-0 flex-1">
+                                      {line.slug ? (
+                                        <a href={`/product/${line.slug}`} className="text-sm hover:text-sage-800 hover:underline" target="_blank" rel="noreferrer">
+                                          {line.name}
+                                        </a>
+                                      ) : (
+                                        <p className="text-sm">{line.name}</p>
+                                      )}
+                                      <p className="text-[12px] text-ink/45">
+                                        Qty {line.quantity} · {formatINR(line.price ?? 0)}
+                                      </p>
+                                    </div>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                            <div className="space-y-4">
+                              <div>
+                                <p className="text-[11px] tracking-[0.16em] text-ink/40 uppercase">Ship to</p>
+                                <p className="mt-2 text-sm text-ink/70">
+                                  {o.shipping?.city || "—"}
+                                  {o.shipping?.state ? `, ${o.shipping.state}` : ""} {o.shipping?.pincode || ""}
+                                </p>
+                                <p className="mt-0.5 text-[12px] text-ink/50">{o.phone}</p>
+                              </div>
                               {o.trackingNumber ? (
-                                <p className="mt-2 text-sm">
+                                <p className="text-sm text-ink/70">
                                   {o.carrier} · {o.trackingNumber}
                                 </p>
                               ) : null}
                               <form
-                                className="mt-3 flex flex-wrap gap-2"
+                                className="flex flex-wrap items-center gap-2"
                                 onSubmit={(e) => {
                                   e.preventDefault()
                                   const form = new FormData(e.currentTarget)
@@ -218,15 +235,15 @@ export default function AdminOrders() {
                                 }}
                               >
                                 <input name="carrier" defaultValue={o.carrier || "Delhivery"} placeholder="Carrier" className={`${fieldClass} w-36`} />
-                                <input name="trackingNumber" defaultValue={o.trackingNumber} required placeholder="Tracking number" className={`${fieldClass} w-44`} />
-                                <button type="submit" className="inline-flex items-center gap-1 rounded-full bg-sage-800 px-4 py-2 text-[12px] text-white">
+                                <input name="trackingNumber" defaultValue={o.trackingNumber} required placeholder="Tracking number" className={`${fieldClass} min-w-[11rem] flex-1`} />
+                                <button type="submit" className="inline-flex h-10 items-center gap-1 rounded-full bg-sage-800 px-4 text-[12px] text-white">
                                   <Truck size={13} /> Ship
                                 </button>
                               </form>
                               {["cancelled", "pending_payment", "refunded"].includes(o.status) ? (
                                 <button
                                   type="button"
-                                  className="mt-3 text-[12px] text-red-700 hover:underline"
+                                  className="text-[12px] text-red-700 hover:underline"
                                   onClick={async () => {
                                     if (!confirm(`Delete order ${o.orderNumber}?`)) return
                                     try {

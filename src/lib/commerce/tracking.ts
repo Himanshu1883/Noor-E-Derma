@@ -14,6 +14,8 @@ type TrackOrder = Pick<
   | "subtotal"
   | "discount"
   | "shippingFee"
+  | "tax"
+  | "couponCode"
   | "createdAt"
   | "paidAt"
   | "shipping"
@@ -120,6 +122,8 @@ export function serializeTrack(order: TrackOrder) {
     subtotal: order.subtotal,
     discount: order.discount,
     shippingFee: order.shippingFee,
+    tax: order.tax,
+    couponCode: order.couponCode,
     createdAt: order.createdAt?.toISOString(),
     paidAt: order.paidAt?.toISOString(),
     shipping: order.shipping,

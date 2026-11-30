@@ -20,6 +20,7 @@ export function TrackOrderPage() {
   const [track, setTrack] = useState<TrackPayload | null>(null)
   const [tab, setTab] = useState<"details" | "track">("track")
   const [mine, setMine] = useState<Listed[]>([])
+  const [lookupPhone, setLookupPhone] = useState("")
 
   const loadTrack = async (orderId: string, phone?: string) => {
     setPending(true)
@@ -28,6 +29,7 @@ export function TrackOrderPage() {
         method: "POST",
         body: JSON.stringify({ orderId, phone: phone || undefined }),
       })
+      setLookupPhone(phone || "")
       setTrack(data)
       setTab("track")
     } catch (err) {
@@ -105,7 +107,7 @@ export function TrackOrderPage() {
           </GoldButton>
         </form>
 
-        {track ? <OrderTracker track={track} tab={tab} onTab={setTab} /> : null}
+        {track ? <OrderTracker track={track} tab={tab} onTab={setTab} phone={lookupPhone} /> : null}
       </div>
     </main>
   )

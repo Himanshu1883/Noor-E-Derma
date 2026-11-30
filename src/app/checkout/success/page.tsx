@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from "react"
 import { toast } from "sonner"
 import { PageBusy } from "@/components/Busy"
 import { GoldButton } from "@/components/GoldButton"
+import { DownloadInvoiceButton } from "@/components/order/DownloadInvoiceButton"
 import { api } from "@/lib/client"
 
 type SuccessOrder = {
@@ -116,7 +117,13 @@ function SuccessInner() {
           </div>
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <GoldButton to={`/track-order?order=${encodeURIComponent(order.orderNumber)}`}>
+          <DownloadInvoiceButton
+            orderNumber={order.orderNumber}
+            status={order.status}
+            paymentStatus={order.paymentStatus}
+            variant="solid"
+          />
+          <GoldButton to={`/track-order?order=${encodeURIComponent(order.orderNumber)}`} variant="outline">
             <PackageSearch size={16} /> Track order
           </GoldButton>
           <Link href="/account/orders" className="inline-flex h-12 items-center rounded-full px-6 text-[13px] ring-1 ring-sage-200">
