@@ -52,7 +52,10 @@ async function main() {
       status: "active",
     })
     console.log(`Created admin ${adminEmail}`)
-  } else if (await bcrypt.compare(EXAMPLE_ADMIN_PASSWORD, existingAdmin.passwordHash)) {
+  } else if (
+    typeof existingAdmin.passwordHash === "string" &&
+    (await bcrypt.compare(EXAMPLE_ADMIN_PASSWORD, existingAdmin.passwordHash))
+  ) {
     existingAdmin.passwordHash = await bcrypt.hash(adminPassword, 12)
     existingAdmin.status = "active"
     await existingAdmin.save()
