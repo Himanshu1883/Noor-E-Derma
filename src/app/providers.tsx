@@ -20,14 +20,14 @@ export function Providers({ children }: { children: ReactNode }) {
                 {children}
                 <Toaster
                   position="top-center"
-                  offset={22}
+                  offset={88}
                   duration={4000}
                   closeButton
                   visibleToasts={4}
-                  className="!z-[400]"
-                  style={{ zIndex: 400 }}
+                  className="!z-[2000]"
+                  style={{ zIndex: 2000 }}
                   toastOptions={{
-                    className: "font-[Archivo] text-sm !z-[400]",
+                    className: "font-[Archivo] text-sm !z-[2000]",
                     closeButton: true,
                   }}
                 />

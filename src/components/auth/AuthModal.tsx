@@ -106,8 +106,11 @@ function AuthModalInner() {
     }
   }, [authOpen, closeAuth])
 
-  const stayOrGo = (user: PublicUser) => {
+  const stayOrGo = (user: PublicUser, message: string) => {
     closeAuth()
+    window.setTimeout(() => {
+      toast.success(message, { id: "auth-signed-in", duration: 5000 })
+    }, 80)
     if (user.role === "admin") {
       router.push(authNext.startsWith("/admin") ? authNext : "/admin")
       return
@@ -140,8 +143,7 @@ function AuthModalInner() {
           }),
         })
         applyUser(data.user)
-        toast.success("Account created. Check your email to verify.")
-        stayOrGo(data.user)
+        stayOrGo(data.user, "Account created. Check your email to verify.")
         return
       }
       const data = await api<{ user: PublicUser }>("/api/auth/login", {
@@ -149,8 +151,7 @@ function AuthModalInner() {
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       })
       applyUser(data.user)
-      toast.success("Signed in")
-      stayOrGo(data.user)
+      stayOrGo(data.user, "Signed in successfully")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong")
     } finally {

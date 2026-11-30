@@ -2,8 +2,26 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
-import { api } from "@/lib/client"
+import { AUTH_FLASH_COOKIE, AUTH_FLASH_SIGNED_IN } from "@/lib/auth/flash"
 import type { PublicUser } from "@/lib/auth/types"
+import { api } from "@/lib/client"
+
+function consumeSignedInFlash() {
+  if (typeof document === "undefined") return false
+  let hit = false
+  const cookie = document.cookie.split("; ").find((row) => row.startsWith(`${AUTH_FLASH_COOKIE}=`))
+  if (cookie?.split("=")[1] === AUTH_FLASH_SIGNED_IN) {
+    document.cookie = `${AUTH_FLASH_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+    hit = true
+  }
+  const url = new URL(window.location.href)
+  if (url.searchParams.get("signed_in") === "1") {
+    url.searchParams.delete("signed_in")
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash)
+    hit = true
+  }
+  return hit
+}
 
 const USER_KEY = "nd_user"
 
@@ -55,6 +73,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [persist])
 
   useEffect(() => {
+    if (consumeSignedInFlash()) {
+      toast.success("Signed in successfully", { id: "auth-signed-in", duration: 5000 })
+    }
     const cached = readCachedUser()
     if (cached) persist(cached)
     void refresh()
