@@ -9,6 +9,29 @@ function withProtocol(url: string) {
   return trimmed.startsWith("localhost") || trimmed.startsWith("127.") ? `http://${trimmed}` : `https://${trimmed}`
 }
 
+const CANONICAL_ORIGIN = "https://www.noorederma.com"
+
+function canonicalizeOrigin(url: string) {
+  const origin = withProtocol(url)
+  try {
+    const host = new URL(origin).hostname.toLowerCase()
+    if (host === "noorederma.com" || host === "www.noorederma.com") return CANONICAL_ORIGIN
+  } catch {
+    /* keep as-is */
+  }
+  return origin
+}
+
+/** Public site origin for redirects and Google OAuth. Always www on the live domain. */
+export function publicSiteOrigin(request?: Request) {
+  if (request) {
+    const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "").split(",")[0].trim()
+    const proto = (request.headers.get("x-forwarded-proto") || (env.isProd ? "https" : "http")).split(",")[0].trim()
+    if (host) return canonicalizeOrigin(`${proto}://${host}`)
+  }
+  return canonicalizeOrigin(optional("APP_URL") || optional("VERCEL_PROJECT_PRODUCTION_URL") || "http://localhost:3000")
+}
+
 export const env = {
   get nodeEnv() {
     return process.env.NODE_ENV ?? "development"
@@ -17,7 +40,7 @@ export const env = {
     return process.env.NODE_ENV === "production"
   },
   get appUrl() {
-    return withProtocol(optional("APP_URL") || optional("VERCEL_PROJECT_PRODUCTION_URL") || "http://localhost:3000")
+    return publicSiteOrigin()
   },
   get extraOrigins() {
     return optional("ALLOWED_ORIGINS")

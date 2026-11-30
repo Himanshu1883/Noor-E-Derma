@@ -1,7 +1,7 @@
 import { cookies } from "next/headers"
 import { ApiError } from "@/lib/api"
 import { randomToken } from "@/lib/crypto"
-import { env } from "@/lib/env"
+import { env, publicSiteOrigin } from "@/lib/env"
 
 const STATE_COOKIE = "nd_oauth_state"
 const NEXT_COOKIE = "nd_oauth_next"
@@ -10,11 +10,11 @@ export function googleEnabled() {
   return Boolean(env.googleClientId && env.googleClientSecret)
 }
 
-export function googleRedirectUri() {
-  return `${env.appUrl}/api/auth/google/callback`
+export function googleRedirectUri(request?: Request) {
+  return `${publicSiteOrigin(request)}/api/auth/google/callback`
 }
 
-export async function googleAuthUrl(next = "") {
+export async function googleAuthUrl(request: Request, next = "") {
   if (!googleEnabled()) throw new ApiError(503, "Google login is not configured")
   const state = randomToken(16)
   const jar = await cookies()
@@ -30,7 +30,7 @@ export async function googleAuthUrl(next = "") {
   jar.set(NEXT_COOKIE, safeNext, cookie)
   const params = new URLSearchParams({
     client_id: env.googleClientId,
-    redirect_uri: googleRedirectUri(),
+    redirect_uri: googleRedirectUri(request),
     response_type: "code",
     scope: "openid email profile",
     state,
@@ -39,7 +39,7 @@ export async function googleAuthUrl(next = "") {
   return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
 }
 
-export async function exchangeGoogleCode(code: string, state: string) {
+export async function exchangeGoogleCode(request: Request, code: string, state: string) {
   const jar = await cookies()
   const expected = jar.get(STATE_COOKIE)?.value
   jar.set(STATE_COOKIE, "", { httpOnly: true, path: "/", maxAge: 0 })
@@ -48,7 +48,7 @@ export async function exchangeGoogleCode(code: string, state: string) {
     code,
     client_id: env.googleClientId,
     client_secret: env.googleClientSecret,
-    redirect_uri: googleRedirectUri(),
+    redirect_uri: googleRedirectUri(request),
     grant_type: "authorization_code",
   })
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {

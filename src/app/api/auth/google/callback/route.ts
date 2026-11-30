@@ -4,18 +4,18 @@ import { consumeGoogleNext, exchangeGoogleCode } from "@/lib/auth/google"
 import { createSession } from "@/lib/auth/session"
 import { mergeGuestCart } from "@/lib/commerce/cart"
 import { connectDb } from "@/lib/db"
-import { env } from "@/lib/env"
+import { publicSiteOrigin } from "@/lib/env"
 import { User } from "@/models/User"
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
   const errRedirect = (msg: string) =>
-    NextResponse.redirect(`${env.appUrl}/?auth=login&error=${encodeURIComponent(msg)}`)
+    NextResponse.redirect(`${publicSiteOrigin(request)}/?auth=login&error=${encodeURIComponent(msg)}`)
   try {
     const code = url.searchParams.get("code")
     const state = url.searchParams.get("state")
     if (!code || !state) return errRedirect("Google sign-in was cancelled")
-    const profile = await exchangeGoogleCode(code, state)
+    const profile = await exchangeGoogleCode(request, code, state)
     await connectDb()
     let user = await User.findOne({ $or: [{ googleId: profile.id }, { email: profile.email!.toLowerCase() }] })
     if (user && user.status !== "active") return errRedirect("This account has been disabled")
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     await mergeGuestCart(String(user._id))
     const wanted = await consumeGoogleNext()
     const next = user.role === "admin" ? (wanted.startsWith("/admin") ? wanted : "/admin") : wanted || "/"
-    return NextResponse.redirect(`${env.appUrl}${next}`)
+    return NextResponse.redirect(`${publicSiteOrigin(request)}${next}`)
   } catch {
     return errRedirect("Google sign-in failed")
   }
