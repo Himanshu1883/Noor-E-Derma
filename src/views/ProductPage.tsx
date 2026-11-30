@@ -4,6 +4,7 @@ import { motion } from "framer-motion"
 import { Box, ChevronRight, Droplets, Play, RefreshCw, Sparkles, Sun } from "lucide-react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { Accordion } from "@/components/Accordion"
 import { Bubbles } from "@/components/Bubbles"
@@ -16,6 +17,7 @@ import { StarRating } from "@/components/StarRating"
 import { StickyAtcBar } from "@/components/StickyAtcBar"
 import { WishButton } from "@/components/WishButton"
 import { TrustBadges } from "@/components/TrustBadges"
+import { useAuth } from "@/context/AuthContext"
 import { useCart } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
 import { getCatalog, getDetailProduct, type Benefit, type Product } from "@/data/products"
@@ -63,7 +65,9 @@ export function ProductPage({ slug }: { slug: string }) {
   const [live, setLive] = useState<Product | null>(null)
   const product = live ?? fallback
   const { add } = useCart()
-  const { setCartOpen } = useUI()
+  const { setCartOpen, openAuth } = useUI()
+  const { user } = useAuth()
+  const router = useRouter()
   const enable3d = useShouldRender3D()
   const [qty, setQty] = useState(1)
   const [active, setActive] = useState(0)
@@ -172,6 +176,16 @@ export function ProductPage({ slug }: { slug: string }) {
   const addToCart = () => {
     void add(product, qty)
     setCartOpen(true)
+  }
+
+  const buyNow = () => {
+    void add(product, qty)
+    setCartOpen(false)
+    if (user) {
+      router.push("/checkout")
+      return
+    }
+    openAuth("login", { next: "/checkout" })
   }
 
   return (
@@ -326,7 +340,7 @@ export function ProductPage({ slug }: { slug: string }) {
                 <QuantityStepper value={qty} onChange={setQty} />
                 <GoldButton variant="black" className="min-w-0 w-full px-4 py-3.5 sm:px-6" onClick={addToCart}>Add to Cart</GoldButton>
                 <WishButton product={product} size={48} />
-                <GoldButton variant="outline" className="col-span-full w-full py-3.5" onClick={addToCart}>Buy Now</GoldButton>
+                <GoldButton variant="outline" className="col-span-full w-full py-3.5" onClick={buyNow}>Buy Now</GoldButton>
               </div>
 
               <div className="mt-5">
