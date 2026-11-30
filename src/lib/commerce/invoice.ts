@@ -58,7 +58,7 @@ export type InvoicePayload = {
 type OrderLike = {
   orderNumber: string
   email: string
-  phone: string
+  phone?: string | null
   name: string
   shipping?: {
     name?: string | null
@@ -76,14 +76,14 @@ type OrderLike = {
     price?: number | null
     quantity?: number | null
   }[] | null
-  subtotal: number
+  subtotal?: number | null
   discount?: number | null
   shippingFee?: number | null
   tax?: number | null
   total: number
   couponCode?: string | null
   status: string
-  paymentStatus: string
+  paymentStatus?: string | null
   paymentMethod?: string | null
   razorpayPaymentId?: string | null
   createdAt?: Date | string | null
@@ -128,7 +128,7 @@ function allocateDiscount(
 }
 
 export function buildInvoice(order: OrderLike, settings: StorefrontSettings): InvoicePayload {
-  const subtotal = Math.max(0, order.subtotal ?? 0)
+  const subtotal = Math.max(0, order.subtotal ?? order.total ?? 0)
   const discount = Math.min(Math.max(0, order.discount ?? 0), subtotal)
   const shippingFee = Math.max(0, order.shippingFee ?? 0)
   const tax = Math.max(0, order.tax ?? 0)
@@ -167,7 +167,7 @@ export function buildInvoice(order: OrderLike, settings: StorefrontSettings): In
     billTo: {
       name: shipName || order.name,
       email: order.email,
-      phone: shipPhone || order.phone,
+      phone: shipPhone || order.phone || "",
       line1: shipLine1,
       line2: shipLine2,
       city: shipCity,
@@ -184,7 +184,7 @@ export function buildInvoice(order: OrderLike, settings: StorefrontSettings): In
     taxPercent,
     total,
     paymentMethod: order.paymentMethod || "razorpay",
-    paymentStatus: order.paymentStatus,
+    paymentStatus: order.paymentStatus || "pending",
     paymentId: order.razorpayPaymentId || "",
     amountPaid: paid && !refunded ? total : 0,
     amountDue: paid || refunded || cancelled ? 0 : total,

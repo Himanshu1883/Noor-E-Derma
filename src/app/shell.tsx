@@ -25,7 +25,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { theme } = useTheme()
   const { maintenanceMode } = useStoreSettings()
-  const bare = pathname.startsWith("/admin") || pathname.startsWith("/account") || BARE.has(pathname)
+  const invoicePreview = /^\/orders\/[^/]+\/invoice\/?$/.test(pathname)
+  const bare = pathname.startsWith("/admin") || pathname.startsWith("/account") || invoicePreview || BARE.has(pathname)
   useLenis(!loading && !bare, theme === "a" ? 1.7 : 1.15)
 
   useEffect(() => {

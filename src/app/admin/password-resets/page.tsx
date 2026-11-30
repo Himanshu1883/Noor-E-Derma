@@ -37,7 +37,7 @@ export default function PasswordResetsPage() {
       toast.success(
         data.emailed
           ? "Reset link sent to the customer’s email"
-          : "Reset link issued. Configure SMTP to deliver the email to the customer.",
+          : "Reset link issued. Add RESEND_API_KEY on the server to email the customer.",
       )
       await load()
     } catch (err) {

@@ -88,7 +88,13 @@ export const env = {
     return optional("SMTP_PASS")
   },
   get smtpFrom() {
-    return optional("SMTP_FROM") || "NOOR E DERMA <hello@noorederma.com>"
+    return optional("SMTP_FROM") || optional("RESEND_FROM") || "NOOR E DERMA <hello@noorederma.com>"
+  },
+  get resendApiKey() {
+    return optional("RESEND_API_KEY")
+  },
+  get mailFrom() {
+    return optional("RESEND_FROM") || optional("SMTP_FROM") || "NOOR E DERMA <hello@noorederma.com>"
   },
 }
 

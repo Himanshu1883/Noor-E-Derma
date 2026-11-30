@@ -58,17 +58,13 @@ function text(
   page.drawText(value, { x, y, size, font, color })
 }
 
-async function logoBytes() {
-  const files = ["logo-nd-mark.png", "logo-nd.png", "favicon.png"]
-  for (const file of files) {
+async function embedAssetPng(doc: PDFDocument, file: string) {
+  const roots = [path.join(process.cwd(), "public", "assets", file), path.join(process.cwd(), "public", file)]
+  for (const filePath of roots) {
     try {
-      return await readFile(path.join(process.cwd(), "public", "assets", file))
+      return await doc.embedPng(await readFile(filePath))
     } catch {
-      try {
-        return await readFile(path.join(process.cwd(), "public", file))
-      } catch {
-        /* try next */
-      }
+      /* try next */
     }
   }
   return null
@@ -83,22 +79,33 @@ export async function renderInvoicePdf(invoice: InvoicePayload) {
   let page = doc.addPage([PAGE.w, PAGE.h])
   let y = PAGE.h - MARGIN
 
-  const logo = await logoBytes()
-  if (logo) {
-    try {
-      const png = await doc.embedPng(logo)
-      const h = 36
-      const w = (png.width / png.height) * h
-      page.drawImage(png, { x: MARGIN, y: y - h + 8, width: w, height: h })
-    } catch {
-      /* skip a bad PNG */
-    }
+  const headerTop = y
+  const markH = 44
+  let markW = 0
+  const mark =
+    (await embedAssetPng(doc, "logo-nd-mark.png")) ??
+    (await embedAssetPng(doc, "logo-nd.png")) ??
+    (await embedAssetPng(doc, "favicon.png"))
+  if (mark) {
+    markW = Math.min(58, (mark.width / mark.height) * markH)
+    page.drawImage(mark, { x: MARGIN, y: headerTop - markH, width: markW, height: markH })
   }
 
-  text(page, bold, "INVOICE", PAGE.w - MARGIN - bold.widthOfTextAtSize("INVOICE", 22), y - 6, 22, GOLD)
-  y -= 18
-  text(page, bold, invoice.seller.storeName, MARGIN + 48, y, 11, INK)
-  y -= 28
+  const invoiceSize = 18
+  const invoiceW = bold.widthOfTextAtSize("INVOICE", invoiceSize)
+  const invoiceX = PAGE.w - MARGIN - invoiceW
+  const name = invoice.seller.storeName
+  const nameX = MARGIN + (markW ? markW + 12 : 0)
+  let nameSize = 13
+  while (nameSize > 9 && nameX + bold.widthOfTextAtSize(name, nameSize) > invoiceX - 16) {
+    nameSize -= 1
+  }
+  if (nameX + bold.widthOfTextAtSize(name, nameSize) <= invoiceX - 16) {
+    text(page, bold, name, nameX, headerTop - markH / 2 - nameSize * 0.32, nameSize, GOLD)
+  }
+  text(page, bold, "INVOICE", invoiceX, headerTop - 16, invoiceSize, GOLD)
+
+  y = headerTop - markH - 14
   page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE.w - MARGIN, y }, thickness: 1.2, color: GOLD })
   y -= 18
 

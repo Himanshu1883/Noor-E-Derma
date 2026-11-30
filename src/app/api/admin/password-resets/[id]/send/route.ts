@@ -42,7 +42,7 @@ export const POST = withHandler(async (_request, context) => {
     entityId: String(rec._id),
   })
   return json({
-    emailed: Boolean(env.smtpHost),
+    emailed: Boolean(env.resendApiKey || env.smtpHost),
     request: {
       _id: String(rec._id),
       status: rec.status,

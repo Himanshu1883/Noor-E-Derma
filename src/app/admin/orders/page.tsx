@@ -113,7 +113,7 @@ export default function AdminOrders() {
       <AdminCard className="mt-4 overflow-hidden">
         {visible.length ? (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[880px] text-left text-sm">
+            <table className="w-full min-w-[1040px] text-left text-sm">
               <thead className="bg-sage-50/60 text-[11px] tracking-[0.16em] text-ink/45 uppercase">
                 <tr>
                   <th className="px-4 py-3 font-medium">Order</th>
@@ -122,7 +122,7 @@ export default function AdminOrders() {
                   <th className="font-medium">Status</th>
                   <th className="font-medium">Pay</th>
                   <th className="font-medium">Total</th>
-                  <th className="pr-4 font-medium">Actions</th>
+                  <th className="pr-4 font-medium whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -162,14 +162,14 @@ export default function AdminOrders() {
                         <Pill tone={statusTone(o.paymentStatus)}>{prettyStatus(o.paymentStatus)}</Pill>
                       </td>
                       <td className="font-medium">{formatINR(o.total)}</td>
-                      <td className="pr-4">
-                        <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+                      <td className="pr-4 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-3">
                           <DownloadInvoiceButton
                             orderNumber={o.orderNumber}
                             status={o.status}
                             paymentStatus={o.paymentStatus}
                             appearance="inline"
-                            label="Invoice"
+                            label="Download"
                           />
                           <span className="text-sage-100">|</span>
                           <button

@@ -9,9 +9,8 @@ import { ensureTimeline } from "@/lib/commerce/tracking"
 import { orderNumber } from "@/lib/crypto"
 import { connectDb } from "@/lib/db"
 import { env } from "@/lib/env"
-import { sendOrderEmail } from "@/lib/mail"
+import { notifyOrder } from "@/lib/mail"
 import { checkoutSchema } from "@/lib/validators"
-import { formatINR } from "@/lib/format"
 import { Order } from "@/models/Order"
 import { Product } from "@/models/Product"
 import { User } from "@/models/User"
@@ -126,7 +125,7 @@ export const POST = withHandler(async (request) => {
     order.razorpayOrderId = rzpOrder.id
     order.paymentMethod = "razorpay"
     await order.save()
-    void sendOrderEmail(order.email, order.orderNumber, "awaiting payment", formatINR(order.total)).catch(() => undefined)
+    void notifyOrder(order, "awaiting_payment")
 
     return json({
       paymentMethod: "razorpay" as const,

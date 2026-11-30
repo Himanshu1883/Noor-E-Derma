@@ -122,6 +122,7 @@ function SuccessInner() {
             status={order.status}
             paymentStatus={order.paymentStatus}
             variant="solid"
+            from={`/checkout/success?order=${encodeURIComponent(order.orderNumber)}`}
           />
           <GoldButton to={`/track-order?order=${encodeURIComponent(order.orderNumber)}`} variant="outline">
             <PackageSearch size={16} /> Track order

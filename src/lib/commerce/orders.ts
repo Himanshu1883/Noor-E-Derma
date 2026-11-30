@@ -1,7 +1,6 @@
 import { loadCart } from "@/lib/commerce/cart"
 import { commitStock, releaseStock } from "@/lib/commerce/inventory"
-import { sendOrderEmail } from "@/lib/mail"
-import { formatINR } from "@/lib/format"
+import { notifyOrder } from "@/lib/mail"
 import { Coupon } from "@/models/Coupon"
 import { Order } from "@/models/Order"
 import { Cart } from "@/models/Cart"
@@ -41,7 +40,7 @@ export async function markPaid(order: InstanceType<typeof Order>, paymentId: str
   if (order.couponCode) await Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } })
   await order.save()
   await clearOrderCart(order)
-  await sendOrderEmail(order.email, order.orderNumber, "paid", formatINR(order.total))
+  void notifyOrder(order, "confirmed")
   return order
 }
 
@@ -83,6 +82,6 @@ export async function confirmCod(order: InstanceType<typeof Order>) {
   if (order.couponCode) await Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } })
   await order.save()
   await clearOrderCart(order)
-  await sendOrderEmail(order.email, order.orderNumber, "confirmed", formatINR(order.total))
+  void notifyOrder(order, "confirmed")
   return order
 }

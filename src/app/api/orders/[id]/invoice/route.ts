@@ -12,7 +12,9 @@ export const runtime = "nodejs"
 
 export const GET = withHandler(async (request, context) => {
   const { id } = await (context as { params: Promise<{ id: string }> }).params
-  const phone = new URL(request.url).searchParams.get("phone") ?? ""
+  const url = new URL(request.url)
+  const phone = url.searchParams.get("phone") ?? ""
+  const preview = url.searchParams.get("preview") === "1" || url.searchParams.get("inline") === "1"
   await connectDb()
   const filter = mongoose.Types.ObjectId.isValid(id)
     ? { $or: [{ orderNumber: id }, { _id: id }] }
@@ -40,7 +42,7 @@ export const GET = withHandler(async (request, context) => {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": `${preview ? "inline" : "attachment"}; filename="${filename}"`,
       "Cache-Control": "no-store",
     },
   })

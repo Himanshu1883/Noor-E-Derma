@@ -4,8 +4,7 @@ import { requireAdmin } from "@/lib/auth/session"
 import { audit } from "@/lib/audit"
 import { releaseStock } from "@/lib/commerce/inventory"
 import { connectDb } from "@/lib/db"
-import { sendOrderEmail } from "@/lib/mail"
-import { formatINR } from "@/lib/format"
+import { notifyOrderStatus } from "@/lib/mail"
 import { ensureTimeline, type TrackStepKey } from "@/lib/commerce/tracking"
 import { ORDER_STATUSES, Order } from "@/models/Order"
 
@@ -34,6 +33,10 @@ export const PATCH = withHandler(async (request, context) => {
   await connectDb()
   const order = await Order.findById(id)
   if (!order) throw new ApiError(404, "Order not found")
+  const prevStatus = order.status
+  const prevTracking = order.trackingNumber
+  const prevCarrier = order.carrier
+  const prevUrl = order.trackingUrl
 
   if (body.status === "cancelled" && order.status !== "cancelled") {
     if (order.inventoryReserved && !order.inventoryCommitted) {
@@ -72,7 +75,12 @@ export const PATCH = withHandler(async (request, context) => {
   if (body.notes != null) order.notes = body.notes
   await order.save()
   await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "order.update", entity: "order", entityId: id, meta: body })
-  await sendOrderEmail(order.email, order.orderNumber, order.status, formatINR(order.total))
+  const statusChanged = Boolean(body.status && body.status !== prevStatus)
+  const trackingChanged =
+    (body.trackingNumber != null && body.trackingNumber !== prevTracking) ||
+    (body.carrier != null && body.carrier !== prevCarrier) ||
+    (body.trackingUrl != null && body.trackingUrl !== prevUrl)
+  if (statusChanged || trackingChanged) void notifyOrderStatus(order)
   return json({ order })
 })
 

@@ -11,6 +11,24 @@ export function canIssueInvoice(order: { status?: string; paymentStatus?: string
   return true
 }
 
+export function invoicePreviewPath(orderNumber: string, phone?: string, from?: string) {
+  const q = new URLSearchParams()
+  if (phone) q.set("phone", phone)
+  if (from && from.startsWith("/") && !from.startsWith("//") && !from.includes("/invoice")) {
+    q.set("from", from)
+  }
+  const qs = q.toString()
+  return `/orders/${encodeURIComponent(orderNumber)}/invoice${qs ? `?${qs}` : ""}`
+}
+
+export function invoiceApiPath(orderNumber: string, opts?: { phone?: string; preview?: boolean }) {
+  const q = new URLSearchParams()
+  if (opts?.phone) q.set("phone", opts.phone)
+  if (opts?.preview) q.set("preview", "1")
+  const qs = q.toString()
+  return `/api/orders/${encodeURIComponent(orderNumber)}/invoice${qs ? `?${qs}` : ""}`
+}
+
 export function canViewOrder(opts: {
   orderUserId?: string
   orderPhone?: string
