@@ -1,5 +1,4 @@
 import Link from "next/link"
-import { ChevronRight } from "lucide-react"
 
 export type Crumb = { label: string; href?: string }
 
@@ -22,7 +21,7 @@ export function PageHeader({
         <nav className="flex flex-wrap items-center gap-1.5 text-[13px] text-ink/50" aria-label="Breadcrumb">
           {crumbs.map((c, i) => (
             <span key={`${c.label}-${i}`} className="flex items-center gap-1.5">
-              {i > 0 ? <ChevronRight size={14} /> : null}
+              {i > 0 ? <span aria-hidden className="text-ink/30">/</span> : null}
               {c.href ? (
                 <Link href={c.href} className="hover:text-ink">
                   {c.label}

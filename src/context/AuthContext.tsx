@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 import { toast } from "sonner"
 import { api } from "@/lib/client"
 import type { PublicUser } from "@/lib/auth/types"
@@ -39,26 +39,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const persist = (next: PublicUser | null) => {
+  const persist = useCallback((next: PublicUser | null) => {
     setUser(next)
     setLoading(false)
     writeCachedUser(next)
-  }
+  }, [])
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     try {
       const data = await api<{ user: PublicUser | null }>("/api/auth/me")
       persist(data.user)
     } catch {
       setLoading(false)
     }
-  }
+  }, [persist])
 
   useEffect(() => {
     const cached = readCachedUser()
     if (cached) persist(cached)
     void refresh()
-  }, [])
+    const onFocus = () => void refresh()
+    const onVisible = () => {
+      if (document.visibilityState === "visible") onFocus()
+    }
+    window.addEventListener("focus", onFocus)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.removeEventListener("focus", onFocus)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [persist, refresh])
 
   return (
     <AuthContext.Provider

@@ -1,13 +1,17 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { PageHeader } from "@/components/page/PageHeader"
 import { GoldButton } from "@/components/GoldButton"
+import { PageHeader } from "@/components/page/PageHeader"
+import { JsonLd } from "@/components/seo/JsonLd"
 import { ASSETS } from "@/data/config"
+import { breadcrumbLd, pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "About us",
-  description: "Noor means light. We bring it back to your skin — Tan Eraser and Daily Detox Face Wash.",
-}
+  description:
+    "Noor means light. NOOR E DERMA brings it back to your skin with Tan Eraser and Daily Detox Face Wash — dermat-inspired actives, face and body, men and women.",
+  path: "/about",
+})
 
 const pillars = [
   { title: "Dermat-inspired", copy: "Actives you can name, printed on the pack: glutathione, kojic acid, niacinamide, BHA, vitamin E, aloe vera." },
@@ -18,6 +22,12 @@ const pillars = [
 export default function Page() {
   return (
     <main className="dewy min-w-0 max-w-full overflow-x-clip pt-28 pb-24">
+      <JsonLd
+        data={breadcrumbLd([
+          { name: "Home", path: "/" },
+          { name: "About", path: "/about" },
+        ])}
+      />
       <PageHeader
         crumbs={[{ label: "Home", href: "/" }, { label: "About" }]}
         eyebrow="Our story"

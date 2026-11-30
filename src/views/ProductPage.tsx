@@ -148,7 +148,20 @@ export function ProductPage({ slug }: { slug: string }) {
 
   const related = useMemo(() => getCatalog().filter((p) => p.id !== product?.id), [product])
 
-  if (!product) return null
+  if (!product) {
+    return (
+      <main className="dewy pt-28 pb-24">
+        <div className="mx-auto max-w-lg px-5 text-center">
+          <p className="eyebrow">404</p>
+          <h1 className="mt-3 text-4xl">This ritual is not here</h1>
+          <p className="mt-4 text-ink/70">The product may have been archived. Browse the shop for what is in stock.</p>
+          <Link href="/shop" className="mt-8 inline-flex h-12 items-center rounded-full bg-ink px-6 text-[13px] text-white">
+            Shop all
+          </Link>
+        </div>
+      </main>
+    )
+  }
 
   const save = savePercent(product.price, product.compareAt)
   const gallery = product.images

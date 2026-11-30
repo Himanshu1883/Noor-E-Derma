@@ -1,4 +1,4 @@
-import { json, parseJson, withHandler } from "@/lib/api"
+import { ApiError, isDuplicateKey, json, parseJson, withHandler } from "@/lib/api"
 import { requireAdmin } from "@/lib/auth/session"
 import { audit } from "@/lib/audit"
 import { connectDb } from "@/lib/db"
@@ -19,7 +19,12 @@ export const POST = withHandler(async (request) => {
   const admin = await requireAdmin()
   const body = await parseJson(request, productInputSchema)
   await connectDb()
-  const product = await Product.create({ ...body, reserved: 0 })
-  await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "product.create", entity: "product", entityId: String(product._id) })
-  return json({ product }, 201)
+  try {
+    const product = await Product.create({ ...body, reserved: 0 })
+    await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "product.create", entity: "product", entityId: String(product._id) })
+    return json({ product }, 201)
+  } catch (err) {
+    if (isDuplicateKey(err)) throw new ApiError(409, "A product with this slug or SKU already exists")
+    throw err
+  }
 })

@@ -1,9 +1,11 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { PageHeader } from "@/components/page/PageHeader"
 import { GoldButton } from "@/components/GoldButton"
+import { PageHeader } from "@/components/page/PageHeader"
+import { JsonLd } from "@/components/seo/JsonLd"
 import { getPost, posts } from "@/data/blog"
+import { articleLd, breadcrumbLd, pageMeta, toIsoDate } from "@/lib/seo"
 
 export function generateStaticParams() {
   return posts.map((p) => ({ slug: p.slug }))
@@ -12,8 +14,14 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const post = getPost(slug)
-  if (!post) return { title: "Journal" }
-  return { title: post.title, description: post.excerpt }
+  if (!post) return { title: "Journal", robots: { index: false, follow: false } }
+  return pageMeta({
+    title: post.title,
+    description: post.excerpt,
+    path: `/blog/${slug}`,
+    type: "article",
+    publishedTime: toIsoDate(post.date),
+  })
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
@@ -23,6 +31,16 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
 
   return (
     <main className="dewy min-w-0 max-w-full overflow-x-clip pt-28 pb-24">
+      <JsonLd
+        data={[
+          articleLd(post),
+          breadcrumbLd([
+            { name: "Home", path: "/" },
+            { name: "Journal", path: "/blog" },
+            { name: post.title, path: `/blog/${post.slug}` },
+          ]),
+        ]}
+      />
       <PageHeader
         crumbs={[{ label: "Home", href: "/" }, { label: "Journal", href: "/blog" }, { label: post.title }]}
         eyebrow={`${post.category} · ${post.date}`}

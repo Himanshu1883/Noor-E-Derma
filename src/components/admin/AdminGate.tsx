@@ -1,13 +1,14 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { InlineBusy } from "@/components/Busy"
 import { useAuth } from "@/context/AuthContext"
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, loading, refresh } = useAuth()
   const router = useRouter()
+  const retried = useRef(false)
 
   useEffect(() => {
     if (loading) return
@@ -22,8 +23,14 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
       router.replace(signedOut ? "/" : "/?auth=login&next=/admin")
       return
     }
-    if (user.role !== "admin") router.replace("/")
-  }, [loading, user, router])
+    if (user.role === "admin") return
+    if (!retried.current) {
+      retried.current = true
+      void refresh()
+      return
+    }
+    router.replace("/")
+  }, [loading, user, router, refresh])
 
   if (loading || !user || user.role !== "admin") {
     return (

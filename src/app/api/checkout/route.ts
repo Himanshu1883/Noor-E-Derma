@@ -1,9 +1,9 @@
 import { ApiError, json, parseJson, withHandler } from "@/lib/api"
-import { getSessionUser, requireUser } from "@/lib/auth/session"
+import { requireUser } from "@/lib/auth/session"
 import { loadCart, serializeCart } from "@/lib/commerce/cart"
 import { expireReservations, releaseStock, reserveStock } from "@/lib/commerce/inventory"
 import { quoteTotals } from "@/lib/commerce/pricing"
-import { confirmCod } from "@/lib/commerce/orders"
+import { cancelPendingPayments, confirmCod } from "@/lib/commerce/orders"
 import { createRazorpayOrder, razorpayEnabled } from "@/lib/commerce/razorpay"
 import { ensureTimeline } from "@/lib/commerce/tracking"
 import { orderNumber } from "@/lib/crypto"
@@ -17,10 +17,11 @@ import { Product } from "@/models/Product"
 import { User } from "@/models/User"
 
 export const POST = withHandler(async (request) => {
+  const user = await requireUser()
   await expireReservations()
   await connectDb()
+  await cancelPendingPayments(String(user._id))
   const body = await parseJson(request, checkoutSchema)
-  const user = await getSessionUser()
   const cart = await loadCart()
   const serialized = await serializeCart(cart)
   if (!serialized.lines.length) throw new ApiError(400, "Your bag is empty")
@@ -40,7 +41,7 @@ export const POST = withHandler(async (request) => {
     })
   }
 
-  const totals = await quoteTotals(serialized.subtotal, body.couponCode || cart.couponCode, user ? String(user._id) : undefined)
+  const totals = await quoteTotals(serialized.subtotal, body.couponCode || cart.couponCode, String(user._id))
   if (!totals.settings.paymentsEnabled) throw new ApiError(503, "Checkout is temporarily paused")
   const minOrder = totals.settings.minOrderAmount ?? 0
   if (minOrder > 0 && totals.total < minOrder) {
@@ -55,7 +56,7 @@ export const POST = withHandler(async (request) => {
 
   const order = await Order.create({
     orderNumber: orderNumber(),
-    userId: user?._id,
+    userId: user._id,
     email: body.email.toLowerCase(),
     phone: body.phone,
     name: body.name,
@@ -82,7 +83,7 @@ export const POST = withHandler(async (request) => {
     String(order._id),
   )
 
-  if (user && body.saveAddress) {
+  if (body.saveAddress) {
     const addresses = user.addresses ?? []
     const next = {
       label: "Home",

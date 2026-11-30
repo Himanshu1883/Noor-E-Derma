@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
+import { privatePageMeta } from "@/lib/seo"
 
-export const metadata = { title: "Create account" }
+export const metadata = privatePageMeta("Create account")
 
 export default async function Page({
   searchParams,

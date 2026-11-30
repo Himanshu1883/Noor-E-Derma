@@ -7,6 +7,7 @@ import { Coupon } from "../src/models/Coupon"
 import { Product } from "../src/models/Product"
 import { MediaAsset } from "../src/models/MediaAsset"
 import { Settings } from "../src/models/Settings"
+import { EXAMPLE_ADMIN_PASSWORD, isExampleAdminPassword } from "../src/lib/security"
 import { User } from "../src/models/User"
 
 async function mediaLookup() {
@@ -36,7 +37,10 @@ async function main() {
   await mongoose.connect(uri, { dbName: process.env.MONGODB_DB || "noor-e-derma" })
 
   const adminEmail = (process.env.ADMIN_EMAIL || "admin@noorederma.example").toLowerCase()
-  const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMe_Admin_123"
+  const adminPassword = process.env.ADMIN_PASSWORD || ""
+  if (!adminPassword || isExampleAdminPassword(adminPassword)) {
+    throw new Error("Set a unique ADMIN_PASSWORD in .env.local before seeding. The published example password is refused.")
+  }
   const existingAdmin = await User.findOne({ email: adminEmail })
   if (!existingAdmin) {
     await User.create({
@@ -48,6 +52,11 @@ async function main() {
       status: "active",
     })
     console.log(`Created admin ${adminEmail}`)
+  } else if (await bcrypt.compare(EXAMPLE_ADMIN_PASSWORD, existingAdmin.passwordHash)) {
+    existingAdmin.passwordHash = await bcrypt.hash(adminPassword, 12)
+    existingAdmin.status = "active"
+    await existingAdmin.save()
+    console.log(`Rotated admin ${adminEmail} off the example password`)
   }
 
   const media = await mediaLookup()

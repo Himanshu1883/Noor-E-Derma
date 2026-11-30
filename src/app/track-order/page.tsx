@@ -1,11 +1,13 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
+import { pageMeta } from "@/lib/seo"
 import { TrackOrderPage } from "@/views/TrackOrderPage"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Track order",
-  description: "Track a Noor E Derma order with your order ID and checkout phone number.",
-}
+  description: "Track a NOOR E DERMA order with your order ID and checkout phone number.",
+  path: "/track-order",
+})
 
 export default function Page() {
   return (

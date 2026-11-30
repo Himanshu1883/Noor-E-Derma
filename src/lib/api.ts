@@ -40,12 +40,20 @@ export function clientIp(request: Request) {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "127.0.0.1"
 }
 
+export function isDuplicateKey(err: unknown) {
+  if (!err || typeof err !== "object") return false
+  const code = "code" in err ? Number((err as { code?: number }).code) : NaN
+  if (code === 11000) return true
+  const cause = "cause" in err ? (err as { cause?: unknown }).cause : null
+  return Boolean(cause && typeof cause === "object" && "code" in cause && Number((cause as { code?: number }).code) === 11000)
+}
+
 export function assertSameOrigin(request: Request) {
   if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") return
   const url = new URL(request.url)
   if (url.pathname.includes("/webhook")) return
   const origin = request.headers.get("origin")
-  if (!origin) return
+  if (!origin) throw new ApiError(403, "Invalid request origin")
   if (!allowedOrigins(request).has(origin)) throw new ApiError(403, "Invalid request origin")
 }
 

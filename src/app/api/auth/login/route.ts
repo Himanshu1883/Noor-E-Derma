@@ -4,6 +4,7 @@ import { createSession, toPublicUser } from "@/lib/auth/session"
 import { mergeGuestCart } from "@/lib/commerce/cart"
 import { connectDb } from "@/lib/db"
 import { rateLimit } from "@/lib/rate-limit"
+import { isExampleAdminPassword } from "@/lib/security"
 import { loginSchema } from "@/lib/validators"
 import { User } from "@/models/User"
 
@@ -18,6 +19,9 @@ export const POST = withHandler(async (request) => {
     throw new ApiError(423, "Too many failed attempts. Try again in 15 minutes.")
   }
   const ok = await verifyPassword(body.password, user.passwordHash)
+  if (ok && user.role === "admin" && isExampleAdminPassword(body.password)) {
+    throw new ApiError(403, "The example admin password is disabled. Set a unique ADMIN_PASSWORD and re-run seed.")
+  }
   if (!ok) {
     user.failedLoginAttempts += 1
     if (user.failedLoginAttempts >= 5) {

@@ -9,6 +9,7 @@ export function bustApi(prefix = "/api/admin") {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase()
   if (method === "GET") {
+    if (path.startsWith("/api/auth/")) return fetchJson<T>(path, init)
     const hit = getCache.get(path)
     if (hit?.data && Date.now() - hit.t < 30_000) return hit.data as T
     if (hit?.inflight) return hit.inflight as Promise<T>

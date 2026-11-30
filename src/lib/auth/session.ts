@@ -82,6 +82,12 @@ export async function destroyAllSessions(userId: string) {
   await Session.deleteMany({ userId })
 }
 
+export function dropCachedUser(userId: string) {
+  for (const [key, value] of sessionUserCache) {
+    if (String(value.user._id) === userId) sessionUserCache.delete(key)
+  }
+}
+
 export async function getSessionLite(): Promise<{ id: string; role: string } | null> {
   const jar = await cookies()
   const token = jar.get(SESSION_COOKIE)?.value

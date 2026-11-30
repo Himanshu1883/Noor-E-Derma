@@ -224,6 +224,7 @@ export default function CheckoutPage() {
       await flushQty()
       const started = await api<{
         paymentMethod: "cod" | "razorpay"
+        orderId: string
         orderNumber: string
         amount: number
         razorpayOrderId?: string
@@ -287,7 +288,15 @@ export default function CheckoutPage() {
             router.push("/account/orders")
           }
         },
-        modal: { ondismiss: () => toast("Payment window closed. Your order is held for 30 minutes.") },
+        modal: {
+          ondismiss: () => {
+            void api("/api/checkout/abandon", {
+              method: "POST",
+              body: JSON.stringify({ orderId: started.orderId }),
+            }).catch(() => undefined)
+            toast("Payment window closed. Your bag is unchanged — you can try again.")
+          },
+        },
       })
       rzp.open()
     } catch (err) {
@@ -318,6 +327,29 @@ export default function CheckoutPage() {
     return (
       <main className="dewy pt-28 pb-24">
         <PageBusy label="Loading checkout" />
+      </main>
+    )
+  }
+
+  if (empty) {
+    return (
+      <main className="dewy min-w-0 max-w-full overflow-x-clip pt-28 pb-24">
+        <div className="mx-auto max-w-lg px-5 text-center">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-sage-50 text-ink/35">
+            <ShoppingBag size={22} />
+          </span>
+          <p className="eyebrow mt-8">Checkout</p>
+          <h1 className="mt-3 text-4xl md:text-5xl">Your bag is empty</h1>
+          <p className="mt-4 text-ink/70">There is nothing to pay. Add a ritual, or open an order you already placed.</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link href="/shop" className="inline-flex h-12 items-center rounded-full bg-ink px-6 text-[13px] text-white">
+              Continue shopping
+            </Link>
+            <Link href="/account/orders" className="inline-flex h-12 items-center rounded-full px-6 text-[13px] ring-1 ring-sage-200">
+              View my orders
+            </Link>
+          </div>
+        </div>
       </main>
     )
   }

@@ -2,16 +2,28 @@ import type { Metadata } from "next"
 import { Accordion } from "@/components/Accordion"
 import { GoldButton } from "@/components/GoldButton"
 import { PageHeader } from "@/components/page/PageHeader"
+import { JsonLd } from "@/components/seo/JsonLd"
 import { homeFaqs } from "@/data/faq"
+import { breadcrumbLd, faqLd, pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "FAQ",
-  description: "How to use Noor E Derma, how often, patch tests, and shipping.",
-}
+  description: "How to use NOOR E DERMA Tan Eraser and Daily Detox, how often, patch tests, shipping, and returns.",
+  path: "/faq",
+})
 
 export default function Page() {
   return (
     <main className="dewy min-w-0 max-w-full overflow-x-clip pt-28 pb-24">
+      <JsonLd
+        data={[
+          faqLd(homeFaqs),
+          breadcrumbLd([
+            { name: "Home", path: "/" },
+            { name: "FAQ", path: "/faq" },
+          ]),
+        ]}
+      />
       <PageHeader
         crumbs={[{ label: "Home", href: "/" }, { label: "FAQ" }]}
         eyebrow="Good to know"

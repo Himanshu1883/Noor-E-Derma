@@ -193,9 +193,10 @@ function AuthModalInner() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.98 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-auto w-full max-w-[420px]"
+              className="pointer-events-auto flex w-full max-w-[420px] max-h-[min(88svh,640px)] flex-col overflow-hidden rounded-[28px] bg-ivory shadow-[0_28px_70px_-24px_rgb(var(--tint)/0.5)] ring-1 ring-sage-100"
+              onClick={(e) => e.stopPropagation()}
             >
-              <div className="relative max-h-[min(92svh,640px)] overflow-y-auto rounded-[28px] bg-ivory p-6 shadow-[0_28px_70px_-24px_rgb(var(--tint)/0.5)] ring-1 ring-sage-100 [scrollbar-width:none] md:p-8">
+              <div className="relative flex min-h-0 flex-1 flex-col">
                 {pending ? (
                   <div className="absolute inset-0 z-20 grid place-items-center rounded-[28px] bg-ivory/80 backdrop-blur-[2px]">
                     <span className="grid h-14 w-14 place-items-center rounded-full bg-white shadow-sm ring-1 ring-sage-100">
@@ -203,7 +204,7 @@ function AuthModalInner() {
                     </span>
                   </div>
                 ) : null}
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex shrink-0 items-start justify-between gap-3 px-6 pt-6 md:px-8 md:pt-8">
                   <div>
                     <p className="eyebrow">{authMode === "register" ? "Join the ritual" : authMode === "forgot" ? "Account" : "Welcome back"}</p>
                     <h2 id="auth-title" className="mt-2 text-3xl">
@@ -220,11 +221,11 @@ function AuthModalInner() {
                   </button>
                 </div>
 
-                {authError ? <p className="mt-3 text-sm text-red-700">{authError}</p> : null}
+                {authError ? <p className="mt-3 px-6 text-sm text-red-700 md:px-8">{authError}</p> : null}
 
                 {authMode === "forgot" && forgotSent ? (
-                  <div className="mt-6">
-                    <p className="text-sm leading-relaxed text-ink/70">
+                  <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 md:px-8 md:pb-8">
+                    <p className="mt-6 text-sm leading-relaxed text-ink/70">
                       We’ve received your request. A password reset link will be sent to your email shortly. Please check your inbox and follow the link to choose a new password.
                     </p>
                     <GoldButton
@@ -239,75 +240,75 @@ function AuthModalInner() {
                     </GoldButton>
                   </div>
                 ) : (
-                  <>
-                    {authMode !== "forgot" ? (
-                      <>
-                        <div className="mt-6">
-                          <GoogleButton label={googleLabel} next={authNext || pathname} />
-                        </div>
-                        <div className="my-5 flex items-center gap-3 text-[11px] tracking-[0.18em] text-ink/40 uppercase">
-                          <span className="h-px flex-1 bg-sage-100" />
-                          or email
-                          <span className="h-px flex-1 bg-sage-100" />
-                        </div>
-                      </>
-                    ) : (
-                      <p className="mt-4 text-sm text-ink/60">Enter the email on your account. We’ll take it from there.</p>
-                    )}
-
-                    <form onSubmit={onSubmit} className="space-y-3">
-                      {authMode === "register" ? <Field name="name" label="Name" autoComplete="name" /> : null}
-                      <Field name="email" label="Email" type="email" autoComplete="email" />
+                  <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+                    <div className="min-h-0 flex-1 overflow-y-auto px-6 md:px-8">
                       {authMode !== "forgot" ? (
-                        <PasswordField
-                          name="password"
-                          label="Password"
-                          autoComplete={authMode === "login" ? "current-password" : "new-password"}
-                          className="w-full rounded-full bg-white px-4 py-3 text-sm outline-none ring-1 ring-sage-100 focus:ring-gold/50"
-                          minLength={authMode === "register" ? 8 : undefined}
-                        />
-                      ) : null}
-                      {authMode === "login" ? (
-                        <p className="text-right text-[12px]">
-                          <button
-                            type="button"
-                            className="text-sage-600 hover:underline"
-                            onClick={() => {
-                              setForgotSent(false)
-                              openAuth("forgot", { next: authNext })
-                            }}
-                          >
-                            Forgot password?
-                          </button>
-                        </p>
-                      ) : authMode === "register" ? (
-                        <p className="text-[12px] text-ink/50">Use at least 8 characters with a letter and a number.</p>
-                      ) : null}
-                      <GoldButton type="submit" className="mt-1 w-full" loading={pending}>
+                        <>
+                          <div className="mt-6">
+                            <GoogleButton label={googleLabel} next={authNext || pathname} />
+                          </div>
+                          <div className="my-5 flex items-center gap-3 text-[11px] tracking-[0.18em] text-ink/40 uppercase">
+                            <span className="h-px flex-1 bg-sage-100" />
+                            or email
+                            <span className="h-px flex-1 bg-sage-100" />
+                          </div>
+                        </>
+                      ) : (
+                        <p className="mt-4 text-sm text-ink/60">Enter the email on your account. We’ll take it from there.</p>
+                      )}
+                      <div className="space-y-3">
+                        {authMode === "register" ? <Field name="name" label="Name" autoComplete="name" /> : null}
+                        <Field name="email" label="Email" type="email" autoComplete="email" />
+                        {authMode !== "forgot" ? (
+                          <PasswordField
+                            name="password"
+                            label="Password"
+                            autoComplete={authMode === "login" ? "current-password" : "new-password"}
+                            className="w-full rounded-full bg-white px-4 py-3 text-sm outline-none ring-1 ring-sage-100 focus:ring-gold/50"
+                            minLength={authMode === "register" ? 8 : undefined}
+                          />
+                        ) : null}
+                        {authMode === "login" ? (
+                          <p className="text-right text-[12px]">
+                            <button
+                              type="button"
+                              className="text-sage-600 hover:underline"
+                              onClick={() => {
+                                setForgotSent(false)
+                                openAuth("forgot", { next: authNext })
+                              }}
+                            >
+                              Forgot password?
+                            </button>
+                          </p>
+                        ) : authMode === "register" ? (
+                          <p className="text-[12px] text-ink/50">Use at least 8 characters with a letter and a number.</p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="shrink-0 border-t border-sage-50 bg-ivory px-6 py-4 md:px-8">
+                      <GoldButton type="submit" className="w-full" loading={pending}>
                         {authMode === "forgot" ? "Request reset" : authMode === "register" ? "Create account" : "Sign in"}
                       </GoldButton>
-                    </form>
-                  </>
-                )}
-
-                {forgotSent && authMode === "forgot" ? null : (
-                  <p className="mt-5 text-center text-sm text-ink/60">
-                    {authMode === "register" ? (
-                      <>
-                        Already have an account?{" "}
-                        <button type="button" className="text-sage-700 underline-offset-2 hover:underline" onClick={() => openAuth("login", { next: authNext })}>
-                          Sign in
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        New here?{" "}
-                        <button type="button" className="text-sage-700 underline-offset-2 hover:underline" onClick={() => openAuth("register", { next: authNext })}>
-                          Create an account
-                        </button>
-                      </>
-                    )}
-                  </p>
+                      <p className="mt-4 text-center text-sm text-ink/60">
+                        {authMode === "register" ? (
+                          <>
+                            Already have an account?{" "}
+                            <button type="button" className="text-sage-700 underline-offset-2 hover:underline" onClick={() => openAuth("login", { next: authNext })}>
+                              Sign in
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            New here?{" "}
+                            <button type="button" className="text-sage-700 underline-offset-2 hover:underline" onClick={() => openAuth("register", { next: authNext })}>
+                              Create an account
+                            </button>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </form>
                 )}
               </div>
             </motion.div>

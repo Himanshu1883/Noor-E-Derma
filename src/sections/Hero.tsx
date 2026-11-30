@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion"
 import { ArrowRight, Droplets, FlaskConical, Leaf, Sparkles, Timer } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { Bubbles, Droplet } from "@/components/Bubbles"
 import { GoldButton } from "@/components/GoldButton"
 import { GoldSwirl } from "@/components/GoldSwirl"
@@ -21,8 +21,14 @@ const chipIcons: Record<HeroChip["icon"], typeof Timer> = {
   sparkle: Sparkles,
 }
 
-function Headline({ slide, play }: { slide: HeroSlide; play: boolean }) {
-  const slow = useTheme().theme === "a" ? 1.6 : 1
+function useHydrated() {
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => setHydrated(true), [])
+  return hydrated
+}
+
+function Headline({ slide, play, hydrated }: { slide: HeroSlide; play: boolean; hydrated: boolean }) {
+  const slow = 1.6
   let n = 0
   return (
     <h1 className="text-[clamp(3rem,6.2vw,6.1rem)] leading-[0.95] text-ink theme-a:text-[clamp(3.6rem,7.6vw,8rem)] theme-a:leading-[0.9]">
@@ -30,16 +36,21 @@ function Headline({ slide, play }: { slide: HeroSlide; play: boolean }) {
         <span key={li} className="block">
           {line.map((word, wi) => {
             const i = n++
+            const wordClass = cn("inline-block", word.accent && "gold-text pr-[0.06em] italic")
             return (
               <span key={wi} className="mr-[0.22em] inline-block overflow-hidden pb-[0.08em] align-bottom last:mr-0">
-                <motion.span
-                  className={cn("inline-block", word.accent && "gold-text pr-[0.06em] italic")}
-                  initial={{ y: "110%" }}
-                  animate={play ? { y: "0%" } : { y: "110%" }}
-                  transition={{ duration: 0.9 * slow, delay: (0.1 + i * 0.09) * slow, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  {word.text}
-                </motion.span>
+                {hydrated ? (
+                  <motion.span
+                    className={wordClass}
+                    initial={{ y: "110%" }}
+                    animate={play ? { y: "0%" } : { y: "110%" }}
+                    transition={{ duration: 0.9 * slow, delay: (0.1 + i * 0.09) * slow, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {word.text}
+                  </motion.span>
+                ) : (
+                  <span className={cn(wordClass, "translate-y-[110%]")}>{word.text}</span>
+                )}
               </span>
             )
           })}
@@ -49,41 +60,68 @@ function Headline({ slide, play }: { slide: HeroSlide; play: boolean }) {
   )
 }
 
-function SlideText({ slide, play }: { slide: HeroSlide; play: boolean }) {
+function Fade({
+  play,
+  delay,
+  slow,
+  hydrated,
+  className,
+  children,
+  tag: Tag = "div",
+}: {
+  play: boolean
+  delay: number
+  slow: number
+  hydrated: boolean
+  className?: string
+  children: ReactNode
+  tag?: "div" | "p" | "span" | "ul"
+}) {
+  const motionTags = { div: motion.div, p: motion.p, span: motion.span, ul: motion.ul }
+  const MotionTag = motionTags[Tag]
+  if (!hydrated) return <Tag className={cn(className, "opacity-0")}>{children}</Tag>
+  return (
+    <MotionTag
+      className={className}
+      initial={{ opacity: 0, y: 18 }}
+      animate={play ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 }}
+      transition={{ duration: 0.7 * slow, delay: delay * slow, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children}
+    </MotionTag>
+  )
+}
+
+function SlideText({ slide, play, hydrated }: { slide: HeroSlide; play: boolean; hydrated: boolean }) {
   const right = slide.layout === "text-right"
   const slow = useTheme().theme === "a" ? 1.6 : 1
-  const fade = (d: number) => ({
-    initial: { opacity: 0, y: 18 },
-    animate: play ? { opacity: 1, y: 0 } : { opacity: 0, y: 18 },
-    transition: { duration: 0.7 * slow, delay: d * slow, ease: [0.22, 1, 0.36, 1] as const },
-  })
 
   return (
     <div className={cn("hero-text relative z-10 flex flex-col", right ? "md:items-start" : "items-start")}>
-      <motion.div {...fade(0)} className="flex flex-wrap items-center gap-2">
+      <Fade play={play} delay={0} slow={slow} hydrated={hydrated} className="flex flex-wrap items-center gap-2">
         <span className="eyebrow">{slide.kicker}</span>
-      </motion.div>
+      </Fade>
       <div className="mt-4">
-        <Headline slide={slide} play={play} />
+        <Headline slide={slide} play={play} hydrated={hydrated} />
       </div>
-      <motion.p {...fade(0.35)} className="mt-3 max-w-md text-base leading-relaxed text-ink/70 md:mt-5 md:text-xl">
+      <Fade play={play} delay={0.35} slow={slow} hydrated={hydrated} tag="p" className="mt-3 max-w-md text-base leading-relaxed text-ink/70 md:mt-5 md:text-xl">
         {slide.sub}
-      </motion.p>
+      </Fade>
       {slide.badge ? (
-        <motion.span {...fade(0.42)} className="mt-5 inline-flex items-center gap-2 rounded-full bg-sage-800 px-4 py-2 text-[13px] font-medium text-white">
+        <Fade play={play} delay={0.42} slow={slow} hydrated={hydrated} tag="span" className="mt-5 inline-flex items-center gap-2 rounded-full bg-sage-800 px-4 py-2 text-[13px] font-medium text-white">
           <FlaskConical size={14} className="text-gold-bright" />
           {slide.badge}
-        </motion.span>
+        </Fade>
       ) : null}
-      <motion.ul {...fade(0.5)} className="mt-5 hidden flex-wrap gap-2 md:flex">
+      <Fade play={play} delay={0.5} slow={slow} hydrated={hydrated} tag="ul" className="mt-5 hidden flex-wrap gap-2 md:flex">
         {slide.benefits.map((b) => (
           <li key={b} className="glass flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] text-ink/80">
             <Sparkles size={13} className="text-gold" />
             {b}
           </li>
         ))}
-      </motion.ul>
-      <motion.div {...fade(0.6)} className="mt-5 flex flex-wrap gap-3 md:mt-8">
+      </Fade>
+      <Fade play={play} delay={0.6} slow={slow} hydrated={hydrated} className="mt-5 flex flex-wrap gap-3 md:mt-8">
         {slide.primaryCta.href.startsWith("#") ? (
           <GoldButton href={slide.primaryCta.href}>
             {slide.primaryCta.label} <ArrowRight size={16} />
@@ -100,21 +138,15 @@ function SlideText({ slide, play }: { slide: HeroSlide; play: boolean }) {
             <GoldButton variant="glass" to={slide.secondaryCta.href}>{slide.secondaryCta.label}</GoldButton>
           )
         ) : null}
-      </motion.div>
+      </Fade>
     </div>
   )
 }
 
-function SlideImage({ slide, play, themeKey }: { slide: HeroSlide; play: boolean; themeKey: string }) {
+function SlideImage({ slide, play, themeKey, hydrated }: { slide: HeroSlide; play: boolean; themeKey: string; hydrated: boolean }) {
   const right = slide.layout === "text-right"
-  return (
-    <motion.div
-      key={themeKey}
-      initial={{ opacity: 0, scale: 0.94 }}
-      animate={play ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.94 }}
-      transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
-      className="hero-image relative h-full w-full"
-    >
+  const frame = (
+    <>
       <div className="relative h-full w-full overflow-hidden rounded-[36px] shadow-[0_40px_80px_-40px_rgb(var(--tint)/0.55)] ring-1 ring-white md:rounded-[44px] theme-a:rounded-[6px] theme-a:ring-[rgba(184,134,11,0.35)] md:theme-a:rounded-[6px]">
         <img
           src={slide.image}
@@ -131,28 +163,53 @@ function SlideImage({ slide, play, themeKey }: { slide: HeroSlide; play: boolean
           i === 0
             ? right ? "top-6 right-2 md:right-5" : "top-8 left-2 md:-left-8"
             : right ? "bottom-8 left-2 md:-left-8" : "bottom-10 right-2 md:-right-6"
+        const chipClass = cn("absolute z-10", pos, i > 0 && "hidden md:block")
+        const body = (
+          <div className="float glass flex items-center gap-3 rounded-2xl py-2.5 pr-4 pl-2.5" style={{ animationDelay: `${i * 1.4}s` }}>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl gold-fill text-white">
+              <Icon size={18} />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-[15px] font-semibold text-ink">{chip.title}</span>
+              <span className="block text-xs text-ink/60">{chip.sub}</span>
+            </span>
+          </div>
+        )
+        if (!hydrated) {
+          return (
+            <div key={chip.title} className={cn(chipClass, "opacity-0")}>
+              {body}
+            </div>
+          )
+        }
         return (
           <motion.div
             key={chip.title}
             initial={{ opacity: 0, y: 20 }}
             animate={play ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
             transition={{ duration: 0.7, delay: 0.7 + i * 0.15 }}
-            className={cn("absolute z-10", pos, i > 0 && "hidden md:block")}
+            className={chipClass}
           >
-            <div className="float glass flex items-center gap-3 rounded-2xl py-2.5 pr-4 pl-2.5" style={{ animationDelay: `${i * 1.4}s` }}>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl gold-fill text-white">
-                <Icon size={18} />
-              </span>
-              <span className="leading-tight">
-                <span className="block text-[15px] font-semibold text-ink">{chip.title}</span>
-                <span className="block text-xs text-ink/60">{chip.sub}</span>
-              </span>
-            </div>
+            {body}
           </motion.div>
         )
       })}
-      <Droplet className={cn("float absolute w-10", right ? "-top-5 left-[18%]" : "-top-5 right-[22%]")} />
-      <Droplet className={cn("float absolute w-6", right ? "right-[12%] -bottom-3" : "bottom-[-10px] left-[30%]")} style={{ animationDelay: "2s" }} />
+      <Droplet id={`dropfill-${slide.id}-a`} className={cn("float absolute w-10", right ? "-top-5 left-[18%]" : "-top-5 right-[22%]")} />
+      <Droplet id={`dropfill-${slide.id}-b`} className={cn("float absolute w-6", right ? "right-[12%] -bottom-3" : "bottom-[-10px] left-[30%]")} style={{ animationDelay: "2s" }} />
+    </>
+  )
+  if (!hydrated) {
+    return <div className="hero-image relative h-full w-full opacity-0">{frame}</div>
+  }
+  return (
+    <motion.div
+      key={themeKey}
+      initial={{ opacity: 0, scale: 0.94 }}
+      animate={play ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.94 }}
+      transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1] }}
+      className="hero-image relative h-full w-full"
+    >
+      {frame}
     </motion.div>
   )
 }
@@ -164,13 +221,15 @@ function Slide({
   style,
   children,
   themeKey,
+  hydrated,
 }: {
   slide: HeroSlide
   play: boolean
   className?: string
-  style?: React.CSSProperties
+  style?: CSSProperties
   children?: React.ReactNode
   themeKey?: string
+  hydrated: boolean
 }) {
   const right = slide.layout === "text-right"
   return (
@@ -178,10 +237,10 @@ function Slide({
       {children}
       <div className="mx-auto grid h-full max-w-7xl grid-rows-[auto_1fr] items-center gap-5 px-5 pt-24 pb-8 md:grid-cols-12 md:grid-rows-1 md:gap-10 md:px-8 md:pt-24 md:pb-14">
         <div className={cn("md:col-span-5", right ? "md:order-2 md:col-start-8" : "md:order-1")}>
-          <SlideText slide={slide} play={play} />
+          <SlideText slide={slide} play={play} hydrated={hydrated} />
         </div>
         <div className={cn("h-full max-h-[640px] min-h-[260px] md:col-span-7 md:h-[74vh]", right ? "md:order-1" : "md:order-2")}>
-          <SlideImage slide={slide} play={play} themeKey={themeKey ?? "c"} />
+          <SlideImage slide={slide} play={play} themeKey={themeKey ?? "c"} hydrated={hydrated} />
         </div>
       </div>
     </div>
@@ -193,6 +252,7 @@ export function Hero() {
   const slides = getHeroSlides()
   const { theme } = useTheme()
   const { loading } = useUI()
+  const hydrated = useHydrated()
   const [active, setActive] = useState(0)
   const [progress, setProgress] = useState(0)
   const stRef = useRef<ScrollTrigger | null>(null)
@@ -243,13 +303,14 @@ export function Hero() {
     <section ref={root} className="relative h-svh min-h-[640px] overflow-hidden dewy">
       <Bubbles className="opacity-70" count={8} />
       <GoldSwirl className="bottom-[4%] left-[-5%] h-[38%] w-[70%] opacity-80" />
-      <Slide slide={slides[0]} play={!loading} themeKey={theme} className="slide-a" />
+      <Slide slide={slides[0]} play={!loading} themeKey={theme} className="slide-a" hydrated={hydrated} />
       <Slide
         slide={slides[1]}
         play={!loading && active === 1}
         themeKey={theme}
         className="slide-b dewy-sage"
         style={{ clipPath: "circle(0% at 50% 55%)" }}
+        hydrated={hydrated}
       >
         <GoldSwirl flip className="top-[12%] right-[-5%] h-[40%] w-[65%] opacity-70" />
       </Slide>

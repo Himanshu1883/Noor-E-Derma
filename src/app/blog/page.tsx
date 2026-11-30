@@ -2,11 +2,14 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { PageHeader } from "@/components/page/PageHeader"
 import { posts } from "@/data/blog"
+import { pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Journal",
-  description: "Skin school and rituals from Noor E Derma — tanning, daily detox, and how to use Tan Eraser.",
-}
+  description:
+    "Skin school from NOOR E DERMA — tanning, daily detox, and how to use Tan Eraser. Educational reads, not medical advice.",
+  path: "/blog",
+})
 
 export default function Page() {
   return (

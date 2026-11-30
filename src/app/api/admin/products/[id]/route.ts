@@ -1,4 +1,4 @@
-import { ApiError, json, withHandler } from "@/lib/api"
+import { ApiError, isDuplicateKey, json, withHandler } from "@/lib/api"
 import { requireAdmin } from "@/lib/auth/session"
 import { audit } from "@/lib/audit"
 import { connectDb } from "@/lib/db"
@@ -39,10 +39,16 @@ export const PATCH = withHandler(async (request, context) => {
   const parsed = productInputSchema.partial().parse(raw)
   const body = Object.fromEntries(Object.entries(parsed).filter(([key]) => Object.hasOwn(raw, key)))
   await connectDb()
-  const product = await Product.findByIdAndUpdate(oid(id), body, { returnDocument: "after" })
-  if (!product) throw new ApiError(404, "Product not found")
-  await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "product.update", entity: "product", entityId: id })
-  return json({ product: serializeProduct(product) })
+  try {
+    const product = await Product.findByIdAndUpdate(oid(id), body, { returnDocument: "after" })
+    if (!product) throw new ApiError(404, "Product not found")
+    await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "product.update", entity: "product", entityId: id })
+    return json({ product: serializeProduct(product) })
+  } catch (err) {
+    if (err instanceof ApiError) throw err
+    if (isDuplicateKey(err)) throw new ApiError(409, "A product with this slug or SKU already exists")
+    throw err
+  }
 })
 
 export const DELETE = withHandler(async (_request, context) => {

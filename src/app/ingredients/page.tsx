@@ -1,11 +1,15 @@
 import type { Metadata } from "next"
 import { PageHeader } from "@/components/page/PageHeader"
+import { pageMeta } from "@/lib/seo"
 import { Ingredients } from "@/sections/Ingredients"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Ingredients",
-  description: "Niacinamide, BHA, glutathione, kojic acid, vitamin E, and aloe vera — as printed on Noor E Derma packs.",
-}
+  description:
+    "Niacinamide, BHA, glutathione, kojic acid, vitamin E, and aloe vera — named actives as printed on NOOR E DERMA packs.",
+  path: "/ingredients",
+  keywords: ["glutathione kojic acid", "niacinamide BHA face wash", "tan eraser ingredients"],
+})
 
 export default function Page() {
   return (

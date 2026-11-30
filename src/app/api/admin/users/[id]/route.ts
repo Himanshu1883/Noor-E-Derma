@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { ApiError, json, withHandler } from "@/lib/api"
-import { requireAdmin } from "@/lib/auth/session"
+import { dropCachedUser, requireAdmin } from "@/lib/auth/session"
 import { audit } from "@/lib/audit"
 import { connectDb } from "@/lib/db"
 import { Order } from "@/models/Order"
@@ -42,11 +42,24 @@ export const DELETE = withHandler(async (_request, context) => {
 export const PATCH = withHandler(async (request, context) => {
   const admin = await requireAdmin()
   const { id } = await (context as { params: Promise<{ id: string }> }).params
-  if (id === String(admin._id)) throw new ApiError(400, "Use another admin to change your own role or status")
+  if (id === String(admin._id)) throw new ApiError(400, "Ask another admin to change your own role or status")
   const body = schema.parse(await request.json())
   await connectDb()
-  const user = await User.findByIdAndUpdate(id, body, { returnDocument: "after" }).select("-passwordHash")
+  const user = await User.findById(id)
   if (!user) throw new ApiError(404, "User not found")
+  if (body.role && body.role !== user.role) {
+    if (user.role === "admin" && body.role === "customer") {
+      const otherAdmins = await User.countDocuments({ role: "admin", status: "active", _id: { $ne: user._id } })
+      if (otherAdmins < 1) throw new ApiError(400, "Keep at least one admin on the store")
+    }
+    user.role = body.role
+  }
+  if (body.status) user.status = body.status
+  if (body.name) user.name = body.name
+  if (body.phone !== undefined) user.phone = body.phone
+  await user.save()
+  dropCachedUser(id)
   await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "user.update", entity: "user", entityId: id, meta: body })
-  return json({ user })
+  const safe = await User.findById(id).select("-passwordHash -failedLoginAttempts -lockedUntil").lean()
+  return json({ user: safe })
 })

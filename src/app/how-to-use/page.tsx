@@ -1,13 +1,17 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { PageHeader } from "@/components/page/PageHeader"
 import { GoldButton } from "@/components/GoldButton"
+import { PageHeader } from "@/components/page/PageHeader"
 import { dailyDetox, glowDuo, tanEraser, tanEraserKit } from "@/data/products"
+import { pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "How to use",
-  description: "How to use Noor E Derma Tan Eraser and Daily Detox Face Wash — the 20-minute glow ritual.",
-}
+  description:
+    "How to use NOOR E DERMA Tan Eraser and Daily Detox Face Wash — the 20-minute glow ritual for sun-tanned and dull-looking skin.",
+  path: "/how-to-use",
+  keywords: ["how to use tan eraser", "20 minute de tan ritual", "Daily Detox Face Wash how to use"],
+})
 
 const rituals = [dailyDetox, tanEraser, tanEraserKit, glowDuo]
 

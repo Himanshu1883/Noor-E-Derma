@@ -1,5 +1,12 @@
+import type { Metadata } from "next"
 import { GoldButton } from "@/components/GoldButton"
 import { PageHeader } from "@/components/page/PageHeader"
+import { noIndexRobots } from "@/lib/seo"
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  robots: noIndexRobots,
+}
 
 export default function NotFound() {
   return (

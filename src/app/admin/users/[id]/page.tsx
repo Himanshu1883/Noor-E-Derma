@@ -18,6 +18,8 @@ import {
   statusTone,
   Thumb,
 } from "@/components/admin/ui"
+import { UserRoleSelect } from "@/components/admin/UserRoleSelect"
+import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/client"
 import { formatINR } from "@/lib/format"
 
@@ -60,6 +62,7 @@ type User = {
 export default function AdminCustomerPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
+  const { user: me } = useAuth()
   const [user, setUser] = useState<User | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [missing, setMissing] = useState(false)
@@ -81,7 +84,7 @@ export default function AdminCustomerPage() {
       <div>
         <AdminHeader eyebrow="Accounts" title="Customer not found" />
         <Link href="/admin/users" className="mt-6 inline-flex items-center gap-1 text-sm text-sage-700">
-          <ArrowLeft size={14} /> Back to customers
+          <ArrowLeft size={14} /> Back to users
         </Link>
       </div>
     )
@@ -95,7 +98,7 @@ export default function AdminCustomerPage() {
         <ArrowLeft size={14} /> Customers
       </Link>
       <AdminHeader
-        eyebrow="Customer"
+        eyebrow={user.role === "admin" ? "Admin" : "Customer"}
         title={user.name}
         description={`${user.email} · ${user.phone || "No phone"}`}
         actions={
@@ -127,6 +130,22 @@ export default function AdminCustomerPage() {
               </div>
             </div>
             <dl className="mt-5 space-y-3 text-sm">
+              <div>
+                <dt className="text-[11px] tracking-[0.16em] text-ink/40 uppercase">Role</dt>
+                <dd className="mt-2">
+                  <UserRoleSelect
+                    userId={user._id}
+                    role={user.role}
+                    disabled={me?.id === user._id}
+                    onUpdated={() => void load()}
+                  />
+                  {me?.id === user._id ? (
+                    <p className="mt-2 text-[12px] text-ink/45">Ask another admin to change your own role.</p>
+                  ) : (
+                    <p className="mt-2 text-[12px] text-ink/45">Admin can open the dashboard. Customer stays on the shop.</p>
+                  )}
+                </dd>
+              </div>
               <div>
                 <dt className="text-[11px] tracking-[0.16em] text-ink/40 uppercase">Email</dt>
                 <dd className="break-all">{user.email}</dd>

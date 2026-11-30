@@ -33,11 +33,11 @@ export function Bubbles({ className, count = 10 }: { className?: string; count?:
   )
 }
 
-export function Droplet({ className, style }: { className?: string; style?: React.CSSProperties }) {
+export function Droplet({ className, style, id = "dropfill" }: { className?: string; style?: React.CSSProperties; id?: string }) {
   return (
     <svg viewBox="0 0 40 52" className={cn("droplet", className)} style={style} aria-hidden>
       <defs>
-        <radialGradient id="dropfill" cx="35%" cy="35%" r="70%">
+        <radialGradient id={id} cx="35%" cy="35%" r="70%">
           <stop offset="0%" stopColor="#ffffff" />
           <stop offset="55%" style={{ stopColor: "var(--t-50)", stopOpacity: 0.85 }} />
           <stop offset="100%" style={{ stopColor: "var(--t-400)", stopOpacity: 0.55 }} />

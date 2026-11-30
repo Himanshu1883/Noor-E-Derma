@@ -1,12 +1,14 @@
 import type { Metadata } from "next"
-import { PageHeader } from "@/components/page/PageHeader"
 import { ContactForm } from "@/components/page/ContactForm"
+import { PageHeader } from "@/components/page/PageHeader"
 import { StoreReach } from "@/components/page/StoreReach"
+import { pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Contact us",
-  description: "Write to Noor E Derma — orders, rituals, and wholesale.",
-}
+  description: "Write to NOOR E DERMA — orders, rituals, wholesale, and support. We reply in business hours.",
+  path: "/contact",
+})
 
 export default function Page() {
   return (

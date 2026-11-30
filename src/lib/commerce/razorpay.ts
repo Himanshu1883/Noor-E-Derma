@@ -1,6 +1,7 @@
 import crypto from "node:crypto"
 import Razorpay from "razorpay"
 import { ApiError } from "@/lib/api"
+import { safeEqual } from "@/lib/crypto"
 import { env } from "@/lib/env"
 import { logger } from "@/lib/logger"
 
@@ -69,13 +70,15 @@ export async function createRazorpayOrder(input: {
 }
 
 export function verifyCheckoutSignature(orderId: string, paymentId: string, signature: string) {
+  if (!orderId || !paymentId || !signature || !env.razorpayKeySecret) return false
   const body = `${orderId}|${paymentId}`
   const expected = crypto.createHmac("sha256", env.razorpayKeySecret).update(body).digest("hex")
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
+  return safeEqual(expected, signature)
 }
 
 export function verifyWebhookSignature(rawBody: string, signature: string) {
-  const secret = env.razorpayWebhookSecret || env.razorpayKeySecret
+  const secret = env.razorpayWebhookSecret
+  if (!secret || !signature) return false
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex")
-  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))
+  return safeEqual(expected, signature)
 }

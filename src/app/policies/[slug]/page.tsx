@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { Accordion } from "@/components/Accordion"
 import { PageHeader } from "@/components/page/PageHeader"
 import { getPolicy, policies } from "@/data/policies"
+import { pageMeta } from "@/lib/seo"
 
 export function generateStaticParams() {
   return policies.map((p) => ({ slug: p.slug }))
@@ -11,8 +12,12 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const doc = getPolicy(slug)
-  if (!doc) return { title: "Policy" }
-  return { title: `${doc.title} ${doc.accent}`.trim(), description: doc.intro }
+  if (!doc) return { title: "Policy", robots: { index: false, follow: false } }
+  return pageMeta({
+    title: `${doc.title} ${doc.accent}`.trim(),
+    description: doc.intro,
+    path: `/policies/${slug}`,
+  })
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {

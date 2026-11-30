@@ -2,11 +2,13 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { PageHeader } from "@/components/page/PageHeader"
 import { policies } from "@/data/policies"
+import { pageMeta } from "@/lib/seo"
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMeta({
   title: "Policies",
-  description: "Shipping, refunds, privacy, and terms for Noor E Derma.",
-}
+  description: "Shipping, refunds, privacy, and terms for NOOR E DERMA.",
+  path: "/policies",
+})
 
 export default function Page() {
   return (

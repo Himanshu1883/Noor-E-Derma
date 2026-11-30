@@ -24,10 +24,12 @@ export function proxy(request: NextRequest) {
   }
   if (pathname.startsWith("/checkout") && !sid) {
     const url = request.nextUrl.clone()
+    const next =
+      pathname.startsWith("/checkout/success") ? `${pathname}${request.nextUrl.search}` : "/checkout"
     url.pathname = "/"
     url.search = ""
     url.searchParams.set("auth", "login")
-    url.searchParams.set("next", "/checkout")
+    url.searchParams.set("next", next)
     return NextResponse.redirect(url)
   }
 

@@ -13,7 +13,7 @@ import { formatINR } from "@/lib/format"
 type Listed = { orderNumber: string; status: string; total: number; createdAt?: string }
 
 export function TrackOrderPage() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
   const params = useSearchParams()
   const preset = params.get("order") ?? ""
   const [pending, setPending] = useState(false)
@@ -62,7 +62,11 @@ export function TrackOrderPage() {
         eyebrow="Orders"
         title="Track"
         accent="your order"
-        lede={user ? "Choose an order, or enter the ID from your confirmation email." : "Enter the order ID and the phone number used at checkout."}
+        lede={
+          loading || !user
+            ? "Enter the order ID and the phone number used at checkout."
+            : "Choose an order, or enter the ID from your confirmation email."
+        }
       />
 
       <div className="mx-auto mt-10 max-w-3xl space-y-5 px-5 md:px-8">

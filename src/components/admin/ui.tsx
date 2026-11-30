@@ -49,7 +49,7 @@ export function AdminHeader({
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-2 text-4xl md:text-5xl">{title}</h1>
+        <h1 className="mt-2 text-[clamp(2rem,3.4vw,3.25rem)] leading-none">{title}</h1>
         {description ? <p className="mt-2 max-w-xl text-sm text-ink/70">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
