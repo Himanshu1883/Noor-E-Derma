@@ -5,57 +5,42 @@ import { availableStock } from "@/lib/catalog"
 import { InventoryLog } from "@/models/InventoryLog"
 import { Product } from "@/models/Product"
 
-export async function reserveStock(lines: { productId: string; quantity: number }[], orderId?: string) {
-  await connectDb()
+type StockLine = { productId: string; quantity: number }
+
+export async function releaseStock(lines: StockLine[], orderId: string, note: string) {
   for (const line of lines) {
-    const updated = await Product.findOneAndUpdate(
-      {
-        _id: line.productId,
-        $expr: { $gte: [{ $subtract: ["$stock", "$reserved"] }, line.quantity] },
-      },
-      { $inc: { reserved: line.quantity } },
-      { returnDocument: "after" },
+    await Product.updateOne(
+      { _id: line.productId, releasedOrders: { $ne: orderId }, reserved: { $gte: line.quantity } },
+      { $inc: { reserved: -line.quantity }, $addToSet: { releasedOrders: orderId } },
     )
-    if (!updated) {
-      throw new ApiError(409, "One or more items are no longer in stock")
+    await InventoryLog.updateOne({ productId: line.productId, orderId, type: "release" },
+      { $setOnInsert: { quantity: -line.quantity, note } }, { upsert: true })
+  }
+}
+
+export async function commitStock(lines: StockLine[], orderId: string, reserved: boolean) {
+  for (const line of lines) {
+    const available = reserved
+      ? { reserved: { $gte: line.quantity }, stock: { $gte: line.quantity } }
+      : { $expr: { $gte: [{ $subtract: ["$stock", { $ifNull: ["$reserved", 0] }] }, line.quantity] } }
+    const change = await Product.updateOne(
+      { _id: line.productId, soldOrders: { $ne: orderId }, ...available },
+      { $inc: { stock: -line.quantity, ...(reserved ? { reserved: -line.quantity } : {}) }, $addToSet: { soldOrders: orderId } },
+    )
+    if (!change.modifiedCount && !await Product.exists({ _id: line.productId, soldOrders: orderId })) {
+      throw new ApiError(409, "An item sold out before the order could be confirmed.", "INSUFFICIENT_STOCK")
     }
-    await InventoryLog.create({
-      productId: line.productId,
-      type: "reserve",
-      quantity: line.quantity,
-      orderId,
-      note: "Checkout reservation",
-    })
+    await InventoryLog.updateOne({ productId: line.productId, orderId, type: "sale" },
+      { $setOnInsert: { quantity: -line.quantity, note: "Order confirmed" } }, { upsert: true })
   }
 }
 
-export async function releaseStock(lines: { productId: string; quantity: number }[], orderId?: string, note = "Released reservation") {
-  await connectDb()
+// Restore only lines actually applied before an incomplete stock commit.
+export async function undoStock(lines: StockLine[], orderId: string, reserved: boolean) {
   for (const line of lines) {
-    await Product.findByIdAndUpdate(line.productId, { $inc: { reserved: -Math.abs(line.quantity) } })
-    await InventoryLog.create({
-      productId: line.productId,
-      type: "release",
-      quantity: -Math.abs(line.quantity),
-      orderId,
-      note,
-    })
-  }
-}
-
-export async function commitStock(lines: { productId: string; quantity: number }[], orderId?: string) {
-  await connectDb()
-  for (const line of lines) {
-    await Product.findByIdAndUpdate(line.productId, {
-      $inc: { stock: -Math.abs(line.quantity), reserved: -Math.abs(line.quantity) },
-    })
-    await InventoryLog.create({
-      productId: line.productId,
-      type: "sale",
-      quantity: -Math.abs(line.quantity),
-      orderId,
-      note: "Order paid",
-    })
+    await Product.updateOne({ _id: line.productId, soldOrders: orderId },
+      { $inc: { stock: line.quantity, ...(reserved ? { reserved: line.quantity } : {}) }, $pull: { soldOrders: orderId } })
+    await InventoryLog.deleteOne({ productId: line.productId, orderId, type: "sale" })
   }
 }
 

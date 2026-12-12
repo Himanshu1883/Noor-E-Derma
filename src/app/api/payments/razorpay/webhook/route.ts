@@ -1,9 +1,8 @@
 import { z } from "zod"
 import { ApiError, json, withHandler } from "@/lib/api"
-import { markPaid } from "@/lib/commerce/orders"
+import { markPaid, releaseUncommittedStock, withOrderUpdate } from "@/lib/commerce/orders"
 import { matchesOrder, verifyWebhookSignature } from "@/lib/commerce/razorpay"
-import { releaseStock } from "@/lib/commerce/inventory"
-import { commerceTransaction, connectDb } from "@/lib/db"
+import { connectDb } from "@/lib/db"
 import { Order } from "@/models/Order"
 
 const paymentSchema = z.object({
@@ -24,9 +23,11 @@ const refundSchema = z.object({
 })
 
 async function recordRefund(refund: z.infer<typeof refundSchema>, payment?: z.infer<typeof paymentSchema>) {
-  await commerceTransaction(async () => {
-    const order = await Order.findOne(payment ? { razorpayOrderId: payment.order_id } : { razorpayPaymentId: refund.payment_id })
-    if (!order?.razorpayOrderId) throw new ApiError(404, "Order not found")
+  await connectDb()
+  const match = await Order.findOne(payment ? { razorpayOrderId: payment.order_id } : { razorpayPaymentId: refund.payment_id })
+  if (!match) throw new ApiError(404, "Order not found")
+  await withOrderUpdate(match._id, async order => {
+    if (!order.razorpayOrderId) throw new ApiError(404, "Order not found")
     if (payment && (payment.id !== refund.payment_id || !matchesOrder(payment, order.razorpayOrderId, order.total))) {
       throw new ApiError(409, "Refund payment details require review")
     }
@@ -49,11 +50,7 @@ async function recordRefund(refund: z.infer<typeof refundSchema>, payment?: z.in
     // An uncaptured attempt can be auto-refunded while another attempt pays this order.
     const forSale = order.razorpayPaymentId ? order.razorpayPaymentId === refund.payment_id : payment?.captured === true
     if (forSale && processed === total && order.paymentStatus !== "refunded") {
-      if (order.inventoryReserved && !order.inventoryCommitted) {
-        await releaseStock(order.lines.map((line) => ({ productId: String(line.productId), quantity: line.quantity ?? 1 })),
-          String(order._id), "Payment fully refunded")
-        order.inventoryReserved = false
-      }
+      await releaseUncommittedStock(order, "Payment fully refunded")
       order.razorpayPaymentId = refund.payment_id
       order.paymentStatus = "refunded"
       order.status = "refunded"

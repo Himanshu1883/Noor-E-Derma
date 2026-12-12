@@ -1,13 +1,13 @@
 import { ApiError, json, parseJson, withHandler } from "@/lib/api"
 import { requireUser } from "@/lib/auth/session"
 import { loadCart, serializeCart } from "@/lib/commerce/cart"
-import { reserveStock } from "@/lib/commerce/inventory"
+import { assertCanSell } from "@/lib/commerce/inventory"
 import { quoteTotals } from "@/lib/commerce/pricing"
 import { cancelOpenCheckout, expireReservations, confirmCod } from "@/lib/commerce/orders"
 import { createRazorpayOrder, razorpayEnabled } from "@/lib/commerce/razorpay"
 import { ensureTimeline } from "@/lib/commerce/tracking"
 import { orderNumber } from "@/lib/crypto"
-import { commerceTransaction, connectDb } from "@/lib/db"
+import { connectDb } from "@/lib/db"
 import { env } from "@/lib/env"
 import { notifyOrder } from "@/lib/mail"
 import { checkoutSchema } from "@/lib/validators"
@@ -27,6 +27,7 @@ export const POST = withHandler(async (request) => {
   const dbLines = await Promise.all(serialized.lines.map(async (line) => {
     const product = await Product.findById(line!.productId)
     if (!product) throw new ApiError(409, "A product in your bag is no longer available")
+    assertCanSell(product.stock, product.reserved, line!.quantity)
     return {
       productId: product._id,
       slug: product.slug,
@@ -38,7 +39,7 @@ export const POST = withHandler(async (request) => {
     }
   }))
 
-  const totals = await quoteTotals(serialized.subtotal, body.couponCode || cart.couponCode, String(user._id))
+  const totals = await quoteTotals(dbLines.reduce((sum, line) => sum + line.price * line.quantity, 0), body.couponCode || cart.couponCode, String(user._id))
   if (!totals.settings.paymentsEnabled) throw new ApiError(503, "Checkout is temporarily paused")
   const minOrder = totals.settings.minOrderAmount ?? 0
   if (minOrder > 0 && totals.total < minOrder) {
@@ -55,37 +56,29 @@ export const POST = withHandler(async (request) => {
     throw new ApiError(503, "Online payments are temporarily unavailable.")
   }
 
-  const order = await commerceTransaction(async () => {
-    const order = await Order.create({
-      orderNumber: orderNumber(),
-      userId: user._id,
-      email: body.email.toLowerCase(),
-      phone: body.phone,
-      name: body.name,
-      shipping: body.shipping,
-      lines: dbLines,
-      subtotal: totals.subtotal,
-      discount: totals.discount,
-      shippingFee: totals.shippingFee,
-      tax: totals.tax,
-      total: totals.total,
-      couponCode: totals.couponCode,
-      status: "pending_payment",
-      paymentStatus: "pending",
-      paymentMethod: body.paymentMethod === "cod" ? "cod" : "razorpay",
-      inventoryReserved: true,
-      reservationExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
-      timeline: [],
-    })
-    ensureTimeline(order, "placed")
-    await order.save()
-
-    await reserveStock(
-      dbLines.map((l) => ({ productId: String(l.productId), quantity: l.quantity })),
-      String(order._id),
-    )
-    return order
+  const order = await Order.create({
+    orderNumber: orderNumber(),
+    userId: user._id,
+    email: body.email.toLowerCase(),
+    phone: body.phone,
+    name: body.name,
+    shipping: body.shipping,
+    lines: dbLines,
+    subtotal: totals.subtotal,
+    discount: totals.discount,
+    shippingFee: totals.shippingFee,
+    tax: totals.tax,
+    total: totals.total,
+    couponCode: totals.couponCode,
+    status: "pending_payment",
+    paymentStatus: "pending",
+    paymentMethod: body.paymentMethod === "cod" ? "cod" : "razorpay",
+    inventoryReserved: false,
+    reservationExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+    timeline: [],
   })
+  ensureTimeline(order, "placed")
+  await order.save()
 
   if (body.saveAddress) {
     const addresses = user.addresses ?? []

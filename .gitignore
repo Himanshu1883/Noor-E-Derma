@@ -15,6 +15,7 @@ out
 shots
 dist-ssr
 *.local
+.local-checkout/
 .env
 .env.local
 

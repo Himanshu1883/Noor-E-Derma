@@ -31,7 +31,7 @@ export const POST = withHandler(async (request) => {
   const updated = await markPaid(order, payment.id)
   if (updated.paymentStatus === "refunded") throw new ApiError(409, "This payment has been refunded.")
   if (updated.status === "cancelled") {
-    throw new ApiError(409, "Payment received after the order closed. Contact support with your order number.")
+    throw new ApiError(409, "Payment received, but this order could not be fulfilled. Contact support with your order number.")
   }
   return json({ ok: true, orderNumber: order.orderNumber, orderId: String(order._id) })
 })

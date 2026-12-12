@@ -2,8 +2,8 @@ import { z } from "zod"
 import { ApiError, json, withHandler } from "@/lib/api"
 import { requireAdmin } from "@/lib/auth/session"
 import { audit } from "@/lib/audit"
-import { releaseStock } from "@/lib/commerce/inventory"
-import { commerceTransaction, connectDb } from "@/lib/db"
+import { releaseUncommittedStock, withOrderUpdate } from "@/lib/commerce/orders"
+import { connectDb } from "@/lib/db"
 import { notifyOrderStatus } from "@/lib/mail"
 import { ensureTimeline, type TrackStepKey } from "@/lib/commerce/tracking"
 import { ORDER_STATUSES, Order } from "@/models/Order"
@@ -31,9 +31,7 @@ export const PATCH = withHandler(async (request, context) => {
   const { id } = await (context as { params: Promise<{ id: string }> }).params
   const body = schema.parse(await request.json())
   await connectDb()
-  const { order, statusChanged, trackingChanged } = await commerceTransaction(async () => {
-    const order = await Order.findById(id)
-    if (!order) throw new ApiError(404, "Order not found")
+  const { order, statusChanged, trackingChanged } = await withOrderUpdate(id, async order => {
     if (order.razorpayOrderId && body.status && ["paid", "confirmed", "packed", "shipped", "delivered"].includes(body.status)
       && (order.paymentStatus !== "paid" || !order.inventoryCommitted)) {
       throw new ApiError(409, "This payment and its stock reservation must be reconciled before fulfillment")
@@ -44,14 +42,7 @@ export const PATCH = withHandler(async (request, context) => {
     const prevUrl = order.trackingUrl
 
     if (body.status === "cancelled" && order.status !== "cancelled") {
-      if (order.inventoryReserved && !order.inventoryCommitted) {
-        await releaseStock(
-          order.lines.map((l) => ({ productId: String(l.productId), quantity: l.quantity ?? 1 })),
-          String(order._id),
-          "Admin cancelled",
-        )
-        order.inventoryReserved = false
-      }
+      await releaseUncommittedStock(order, "Admin cancelled")
       order.cancelledAt = new Date()
       order.cancelReason = body.cancelReason ?? "Cancelled by admin"
     }
@@ -101,7 +92,11 @@ export const DELETE = withHandler(async (_request, context) => {
   if (!["cancelled", "pending_payment", "refunded"].includes(order.status)) {
     throw new ApiError(400, "Only cancelled, unpaid, or refunded orders can be deleted")
   }
-  await order.deleteOne()
+  const removed = await Order.deleteOne({
+    _id: order._id, __v: order.__v, status: order.status, processingToken: null,
+    razorpayOrderId: null, inventoryReserved: { $ne: true },
+  })
+  if (!removed.deletedCount) throw new ApiError(409, "Order changed. Refresh and try again.")
   await audit({ actorId: String(admin._id), actorEmail: admin.email, action: "order.delete", entity: "order", entityId: id })
   return json({ ok: true })
 })

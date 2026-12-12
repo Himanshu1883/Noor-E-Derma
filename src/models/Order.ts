@@ -84,6 +84,8 @@ const orderSchema = new mongoose.Schema(
     trackingUrl: { type: String, default: "" },
     notes: { type: String, default: "" },
     cancelReason: { type: String, default: "" },
+    processingToken: { type: String, select: false },
+    processingUntil: { type: Date, select: false },
     inventoryReserved: { type: Boolean, default: false },
     inventoryCommitted: { type: Boolean, default: false },
     reservationExpiresAt: { type: Date },
@@ -91,7 +93,7 @@ const orderSchema = new mongoose.Schema(
     cancelledAt: { type: Date },
     refundedAt: { type: Date },
   },
-  { timestamps: true },
+  { timestamps: true, optimisticConcurrency: true },
 )
 
 export type OrderAttrs = InferSchemaType<typeof orderSchema>

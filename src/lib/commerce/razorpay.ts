@@ -11,7 +11,9 @@ export function razorpayEnabled() {
   const id = env.razorpayKeyId
   const secret = env.razorpayKeySecret
   const production = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === "production" : env.isProd
-  const prefix = production ? "rzp_live_" : "rzp_test_"
+  const localLive = !process.env.VERCEL_ENV && env.nodeEnv === "development" &&
+    process.env.RAZORPAY_LOCAL_LIVE === "true" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.appUrl)
+  const prefix = production || (localLive && id.startsWith("rzp_live_")) ? "rzp_live_" : "rzp_test_"
   return Boolean(id.startsWith(prefix) && /^rzp_(test|live)_[A-Za-z0-9]{8,}$/.test(id)
     && secret && !PLACEHOLDER.test(id) && !PLACEHOLDER.test(secret)
     && env.razorpayWebhookSecret && env.razorpayWebhookSecret !== secret)
