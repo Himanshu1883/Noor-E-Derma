@@ -1,13 +1,13 @@
 import { ApiError, json, parseJson, withHandler } from "@/lib/api"
 import { requireUser } from "@/lib/auth/session"
 import { loadCart, serializeCart } from "@/lib/commerce/cart"
-import { expireReservations, releaseStock, reserveStock } from "@/lib/commerce/inventory"
+import { reserveStock } from "@/lib/commerce/inventory"
 import { quoteTotals } from "@/lib/commerce/pricing"
-import { cancelPendingPayments, confirmCod } from "@/lib/commerce/orders"
+import { cancelOpenCheckout, expireReservations, confirmCod } from "@/lib/commerce/orders"
 import { createRazorpayOrder, razorpayEnabled } from "@/lib/commerce/razorpay"
 import { ensureTimeline } from "@/lib/commerce/tracking"
 import { orderNumber } from "@/lib/crypto"
-import { connectDb } from "@/lib/db"
+import { commerceTransaction, connectDb } from "@/lib/db"
 import { env } from "@/lib/env"
 import { notifyOrder } from "@/lib/mail"
 import { checkoutSchema } from "@/lib/validators"
@@ -19,17 +19,15 @@ export const POST = withHandler(async (request) => {
   const user = await requireUser()
   await expireReservations()
   await connectDb()
-  await cancelPendingPayments(String(user._id))
   const body = await parseJson(request, checkoutSchema)
   const cart = await loadCart()
   const serialized = await serializeCart(cart)
   if (!serialized.lines.length) throw new ApiError(400, "Your bag is empty")
 
-  const dbLines = []
-  for (const line of serialized.lines) {
+  const dbLines = await Promise.all(serialized.lines.map(async (line) => {
     const product = await Product.findById(line!.productId)
     if (!product) throw new ApiError(409, "A product in your bag is no longer available")
-    dbLines.push({
+    return {
       productId: product._id,
       slug: product.slug,
       name: product.name,
@@ -37,8 +35,8 @@ export const POST = withHandler(async (request) => {
       sku: product.sku,
       price: product.price,
       quantity: line!.quantity,
-    })
-  }
+    }
+  }))
 
   const totals = await quoteTotals(serialized.subtotal, body.couponCode || cart.couponCode, String(user._id))
   if (!totals.settings.paymentsEnabled) throw new ApiError(503, "Checkout is temporarily paused")
@@ -53,34 +51,41 @@ export const POST = withHandler(async (request) => {
     throw new ApiError(400, "Online payment is not available")
   }
 
-  const order = await Order.create({
-    orderNumber: orderNumber(),
-    userId: user._id,
-    email: body.email.toLowerCase(),
-    phone: body.phone,
-    name: body.name,
-    shipping: body.shipping,
-    lines: dbLines,
-    subtotal: totals.subtotal,
-    discount: totals.discount,
-    shippingFee: totals.shippingFee,
-    tax: totals.tax,
-    total: totals.total,
-    couponCode: totals.couponCode,
-    status: "pending_payment",
-    paymentStatus: "pending",
-    paymentMethod: body.paymentMethod === "cod" ? "cod" : "razorpay",
-    inventoryReserved: true,
-    reservationExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
-    timeline: [],
-  })
-  ensureTimeline(order, "placed")
-  await order.save()
+  if (body.paymentMethod !== "cod" && !razorpayEnabled()) {
+    throw new ApiError(503, "Online payments are temporarily unavailable.")
+  }
 
-  await reserveStock(
-    dbLines.map((l) => ({ productId: String(l.productId), quantity: l.quantity })),
-    String(order._id),
-  )
+  const order = await commerceTransaction(async () => {
+    const order = await Order.create({
+      orderNumber: orderNumber(),
+      userId: user._id,
+      email: body.email.toLowerCase(),
+      phone: body.phone,
+      name: body.name,
+      shipping: body.shipping,
+      lines: dbLines,
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      shippingFee: totals.shippingFee,
+      tax: totals.tax,
+      total: totals.total,
+      couponCode: totals.couponCode,
+      status: "pending_payment",
+      paymentStatus: "pending",
+      paymentMethod: body.paymentMethod === "cod" ? "cod" : "razorpay",
+      inventoryReserved: true,
+      reservationExpiresAt: new Date(Date.now() + 30 * 60 * 1000),
+      timeline: [],
+    })
+    ensureTimeline(order, "placed")
+    await order.save()
+
+    await reserveStock(
+      dbLines.map((l) => ({ productId: String(l.productId), quantity: l.quantity })),
+      String(order._id),
+    )
+    return order
+  })
 
   if (body.saveAddress) {
     const addresses = user.addresses ?? []
@@ -109,13 +114,6 @@ export const POST = withHandler(async (request) => {
     })
   }
 
-  if (!razorpayEnabled()) {
-    throw new ApiError(
-      503,
-      "Razorpay test keys are not configured. Use Cash on Delivery, or add real RAZORPAY_KEY_ID (rzp_test_…) and RAZORPAY_KEY_SECRET from the Razorpay Dashboard.",
-    )
-  }
-
   try {
     const rzpOrder = await createRazorpayOrder({
       amountInr: totals.total,
@@ -139,17 +137,7 @@ export const POST = withHandler(async (request) => {
       phone: order.phone,
     })
   } catch (err) {
-    await releaseStock(
-      dbLines.map((l) => ({ productId: String(l.productId), quantity: l.quantity })),
-      String(order._id),
-      "Razorpay order failed",
-    )
-    order.inventoryReserved = false
-    order.status = "cancelled"
-    order.paymentStatus = "failed"
-    order.cancelReason = "Razorpay order create failed"
-    order.cancelledAt = new Date()
-    await order.save()
+    await cancelOpenCheckout(order, "Razorpay order creation failed")
     throw err
   }
 })

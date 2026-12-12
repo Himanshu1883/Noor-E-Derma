@@ -264,7 +264,7 @@ export default function CheckoutPage() {
       if (!window.Razorpay) throw new Error("Razorpay checkout failed to load")
       const rzp = new window.Razorpay({
         key: started.razorpayKey,
-        amount: started.amount * 100,
+        amount: Math.round(started.amount * 100),
         currency: "INR",
         name: "NOOR E DERMA",
         description: `Order ${started.orderNumber}`,

@@ -1,6 +1,8 @@
 import mongoose from "mongoose"
 import { env } from "@/lib/env"
 
+mongoose.set("transactionAsyncLocalStorage", true)
+
 type Cache = { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null; uri: string }
 
 const globalForMongo = globalThis as typeof globalThis & { __mongoose?: Cache }
@@ -49,4 +51,9 @@ export async function connectDb() {
 
 export function dbReady() {
   return Boolean(env.mongodbUri)
+}
+
+export async function commerceTransaction<T>(work: () => Promise<T>) {
+  const db = await connectDb()
+  return db.connection.transaction(work)
 }

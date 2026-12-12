@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { json, parseJson, withHandler } from "@/lib/api"
 import { loadCart, serializeCart, setCartLine } from "@/lib/commerce/cart"
-import { expireReservations } from "@/lib/commerce/inventory"
+import { expireReservations } from "@/lib/commerce/orders"
 
 const bodySchema = z.object({
   productId: z.string().min(1),

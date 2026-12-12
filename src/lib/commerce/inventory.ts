@@ -3,7 +3,6 @@ import { ApiError } from "@/lib/api"
 import { connectDb } from "@/lib/db"
 import { availableStock } from "@/lib/catalog"
 import { InventoryLog } from "@/models/InventoryLog"
-import { Order } from "@/models/Order"
 import { Product } from "@/models/Product"
 
 export async function reserveStock(lines: { productId: string; quantity: number }[], orderId?: string) {
@@ -76,30 +75,6 @@ export async function restock(productId: string, quantity: number, actorId?: str
     note,
   })
   return doc
-}
-
-export async function expireReservations() {
-  await connectDb()
-  const expired = await Order.find({
-    status: "pending_payment",
-    inventoryReserved: true,
-    inventoryCommitted: false,
-    reservationExpiresAt: { $lt: new Date() },
-  })
-  for (const order of expired) {
-    await releaseStock(
-      order.lines.map((l) => ({ productId: String(l.productId), quantity: l.quantity ?? 1 })),
-      String(order._id),
-      "Reservation expired",
-    )
-    order.inventoryReserved = false
-    order.status = "cancelled"
-    order.paymentStatus = "failed"
-    order.cancelledAt = new Date()
-    order.cancelReason = "Payment not completed"
-    await order.save()
-  }
-  return expired.length
 }
 
 export function assertCanSell(stock: number, reserved: number, qty: number) {

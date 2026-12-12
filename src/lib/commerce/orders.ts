@@ -1,3 +1,6 @@
+import { commerceTransaction, connectDb } from "@/lib/db"
+import { ApiError } from "@/lib/api"
+import { after } from "next/server"
 import { loadCart } from "@/lib/commerce/cart"
 import { commitStock, releaseStock } from "@/lib/commerce/inventory"
 import { notifyOrder } from "@/lib/mail"
@@ -28,48 +31,50 @@ async function commitIfNeeded(order: InstanceType<typeof Order>, notePaid: boole
 }
 
 export async function markPaid(order: InstanceType<typeof Order>, paymentId: string) {
-  if (order.paymentStatus === "paid") return order
-  await commitIfNeeded(order, true)
-  order.paymentMethod = "razorpay"
-  order.paymentStatus = "paid"
-  order.status = "confirmed"
-  order.razorpayPaymentId = paymentId
-  order.paidAt = new Date()
-  ensureTimeline(order, "placed")
-  ensureTimeline(order, "approved", "Your Order Has Been Approved")
-  if (order.couponCode) await Coupon.updateOne({ code: order.couponCode }, { $inc: { usedCount: 1 } })
-  await order.save()
-  await clearOrderCart(order)
-  void notifyOrder(order, "confirmed")
-  return order
+  const result = await commerceTransaction(async () => {
+    const current = await Order.findById(order._id).orFail()
+    if (current.razorpayPaymentId && current.razorpayPaymentId !== paymentId) {
+      throw new ApiError(409, "Payment reference requires review")
+    }
+    if (["paid", "refunded"].includes(current.paymentStatus)) return { current, confirmed: false }
+    current.paymentStatus = "paid"
+    current.razorpayPaymentId = paymentId
+    current.paidAt = new Date()
+    const confirmed = current.status === "pending_payment" && current.inventoryReserved
+    if (confirmed) {
+      await commitIfNeeded(current, true)
+      current.status = "confirmed"
+      ensureTimeline(current, "placed")
+      ensureTimeline(current, "approved")
+      if (current.couponCode) await Coupon.updateOne({ code: current.couponCode }, { $inc: { usedCount: 1 } })
+      await Cart.updateOne({ userId: current.userId, updatedAt: { $lte: current.createdAt } }, { $set: { lines: [], couponCode: "" } })
+    }
+    await current.save()
+    return { current, confirmed }
+  })
+  if (result.confirmed) after(() => notifyOrder(result.current, "confirmed"))
+  return result.current
 }
 
 export async function cancelOpenCheckout(order: InstanceType<typeof Order>, reason: string) {
-  if (order.status !== "pending_payment") return order
-  if (order.inventoryReserved && !order.inventoryCommitted) {
-    await releaseStock(
-      order.lines.map((l) => ({ productId: String(l.productId), quantity: l.quantity ?? 1 })),
-      String(order._id),
-      reason,
-    )
-    order.inventoryReserved = false
-  }
-  order.status = "cancelled"
-  order.paymentStatus = "failed"
-  order.cancelReason = reason
-  order.cancelledAt = new Date()
-  await order.save()
-  return order
-}
-
-export async function cancelPendingPayments(userId: string, exceptId?: string) {
-  const filter: Record<string, unknown> = { userId, status: "pending_payment" }
-  if (exceptId) filter._id = { $ne: exceptId }
-  const pending = await Order.find(filter)
-  for (const order of pending) {
-    await cancelOpenCheckout(order, "Replaced by a new checkout")
-  }
-  return pending.length
+  return commerceTransaction(async () => {
+    const current = await Order.findById(order._id)
+    if (!current || current.status !== "pending_payment" || current.paymentStatus === "paid") return current
+    if (current.inventoryReserved && !current.inventoryCommitted) {
+      await releaseStock(
+        current.lines.map((l) => ({ productId: String(l.productId), quantity: l.quantity ?? 1 })),
+        String(current._id),
+        reason,
+      )
+      current.inventoryReserved = false
+    }
+    current.status = "cancelled"
+    current.paymentStatus = "failed"
+    current.cancelReason = reason
+    current.cancelledAt = new Date()
+    await current.save()
+    return current
+  })
 }
 
 export async function confirmCod(order: InstanceType<typeof Order>) {
@@ -84,4 +89,18 @@ export async function confirmCod(order: InstanceType<typeof Order>) {
   await clearOrderCart(order)
   void notifyOrder(order, "confirmed")
   return order
+}
+
+export async function expireReservations() {
+  await connectDb()
+  const expired = await Order.find({
+    status: "pending_payment",
+    inventoryReserved: true,
+    inventoryCommitted: false,
+    reservationExpiresAt: { $lt: new Date() },
+  })
+  for (const order of expired) {
+    await cancelOpenCheckout(order, "Reservation expired")
+  }
+  return expired.length
 }

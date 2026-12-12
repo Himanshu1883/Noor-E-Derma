@@ -10,34 +10,29 @@ const PLACEHOLDER = /476828979824/
 export function razorpayEnabled() {
   const id = env.razorpayKeyId
   const secret = env.razorpayKeySecret
-  if (!id || !secret) return false
-  if (PLACEHOLDER.test(id) || PLACEHOLDER.test(secret)) return false
-  return /^rzp_(test|live)_[A-Za-z0-9]{8,}$/.test(id)
+  const production = process.env.VERCEL_ENV ? process.env.VERCEL_ENV === "production" : env.isProd
+  const prefix = production ? "rzp_live_" : "rzp_test_"
+  return Boolean(id.startsWith(prefix) && /^rzp_(test|live)_[A-Za-z0-9]{8,}$/.test(id)
+    && secret && !PLACEHOLDER.test(id) && !PLACEHOLDER.test(secret)
+    && env.razorpayWebhookSecret && env.razorpayWebhookSecret !== secret)
 }
 
 export function razorpayClient() {
-  if (!razorpayEnabled()) {
-    throw new ApiError(
-      503,
-      "Razorpay test keys are not set. In Razorpay Dashboard turn Test Mode ON, copy Key ID (rzp_test_…) and Key Secret into .env.local, then restart the server.",
-    )
-  }
+  if (!razorpayEnabled()) throw new ApiError(503, "Online payments are temporarily unavailable.")
   return new Razorpay({ key_id: env.razorpayKeyId, key_secret: env.razorpayKeySecret })
 }
 
-function razorpayMessage(err: unknown) {
-  if (!err) return ""
-  if (typeof err === "string") return err
-  if (err instanceof Error && err.message && err.message !== "[object Object]") return err.message
-  const raw = err as { error?: { description?: string; reason?: string; code?: string }; description?: string; message?: string; statusCode?: number }
-  const nested = raw.error
-  const text = nested?.description || nested?.reason || raw.description || (typeof raw.message === "string" ? raw.message : "")
-  if (text && text !== "[object Object]") return text
+export async function fetchPayment(id: string) {
+  const client = razorpayClient()
   try {
-    return JSON.stringify(err)
+    return await client.payments.fetch(id)
   } catch {
-    return ""
+    throw new ApiError(503, "Payment confirmation is delayed. Check your orders before trying again.")
   }
+}
+
+export function matchesOrder(payment: { order_id: string; amount: number | string; currency: string }, orderId: string, total: number) {
+  return payment.order_id === orderId && payment.currency === "INR" && Number(payment.amount) === Math.round(total * 100)
 }
 
 export async function createRazorpayOrder(input: {
@@ -56,16 +51,9 @@ export async function createRazorpayOrder(input: {
       receipt: input.receipt.slice(0, 40),
       notes: input.notes,
     })
-  } catch (err) {
-    const detail = razorpayMessage(err)
-    logger.error("razorpay_order_create", { detail, err: typeof err === "object" ? err : String(err) })
-    if (/auth/i.test(detail) || /invalid.*key/i.test(detail) || /401/.test(detail)) {
-      throw new ApiError(
-        502,
-        "Razorpay authentication failed (401). This Key ID and Key Secret are not a matching pair. In Dashboard keep Test Mode ON → API Keys → Regenerate Key Secret, then paste the Key ID and the new secret together into .env.local (no quotes). Restart npm run dev.",
-      )
-    }
-    throw new ApiError(502, detail || "Razorpay could not start this payment. Check test API keys and try again.")
+  } catch {
+    logger.error("razorpay_order_create_failed")
+    throw new ApiError(502, "Online payment could not be started. Please try again later.")
   }
 }
 
@@ -76,7 +64,7 @@ export function verifyCheckoutSignature(orderId: string, paymentId: string, sign
   return safeEqual(expected, signature)
 }
 
-export function verifyWebhookSignature(rawBody: string, signature: string) {
+export function verifyWebhookSignature(rawBody: Buffer, signature: string) {
   const secret = env.razorpayWebhookSecret
   if (!secret || !signature) return false
   const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex")

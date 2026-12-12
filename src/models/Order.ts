@@ -68,7 +68,17 @@ const orderSchema = new mongoose.Schema(
       default: [],
     },
     razorpayOrderId: { type: String, index: true, sparse: true },
-    razorpayPaymentId: { type: String },
+    razorpayPaymentId: { type: String, index: true, sparse: true },
+    failedPaymentIds: { type: [String], default: [] },
+    refunds: {
+      type: [new mongoose.Schema({
+        refundId: { type: String, required: true },
+        paymentId: { type: String, required: true },
+        amountPaise: { type: Number, required: true },
+        status: { type: String, enum: ["processed", "failed"], required: true },
+      }, { _id: false })],
+      default: [],
+    },
     trackingNumber: { type: String, default: "" },
     carrier: { type: String, default: "" },
     trackingUrl: { type: String, default: "" },

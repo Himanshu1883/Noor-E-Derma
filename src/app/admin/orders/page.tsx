@@ -27,6 +27,8 @@ type Order = {
   phone?: string
   status: string
   paymentStatus: string
+  failedPaymentIds?: string[]
+  refunds?: { refundId: string; amountPaise: number; status: string }[]
   total: number
   trackingNumber?: string
   carrier?: string
@@ -160,6 +162,12 @@ export default function AdminOrders() {
                       </td>
                       <td>
                         <Pill tone={statusTone(o.paymentStatus)}>{prettyStatus(o.paymentStatus)}</Pill>
+                        {!!o.failedPaymentIds?.length && <p className="text-xs">{o.failedPaymentIds.length} failed payment attempt(s)</p>}
+                        {o.refunds?.map((refund) => (
+                          <p className="text-xs" key={refund.refundId}>
+                            Refund {refund.status} · ₹{(refund.amountPaise / 100).toFixed(2)} · {refund.refundId}
+                          </p>
+                        ))}
                       </td>
                       <td className="font-medium">{formatINR(o.total)}</td>
                       <td className="pr-4 whitespace-nowrap">
