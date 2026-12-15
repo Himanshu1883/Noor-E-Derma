@@ -25,7 +25,7 @@ export function StickyAtcBar({ product, quantity, visible }: { product: Product;
             <img src={product.images[0].src} alt="" className="h-12 w-12 rounded-full object-cover" />
             <div className="min-w-0 flex-1">
               <p className="font-pcard truncate !text-[15px]">{product.name}</p>
-              <p className="text-sm font-semibold text-gold-deep">{formatINR(product.price)}</p>
+              <p className="text-sm font-semibold text-gold-deep">{formatINR(product.price * quantity)}</p>
             </div>
             <GoldButton
               variant="black"

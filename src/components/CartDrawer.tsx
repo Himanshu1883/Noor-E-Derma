@@ -1,5 +1,7 @@
 "use client"
 
+import { lineSummary, offerLabel } from "@/lib/offers"
+
 import { AnimatePresence, motion } from "framer-motion"
 import { ShoppingBag, X } from "lucide-react"
 import { InlineBusy } from "@/components/Busy"
@@ -69,9 +71,10 @@ export function CartDrawer() {
                         <img src={line.product.images[0]?.src} alt="" className="h-24 w-20 rounded-2xl object-cover" />
                         <div className="flex-1">
                           <p className="font-pcard !text-lg leading-tight">{line.product.name}</p>
-                          <p className="mt-1 text-sm font-medium">{formatINR(line.product.price)}</p>
+                          <p className="mt-1 text-sm font-medium">{formatINR(line.product.price * line.quantity)}</p>
+                          {line.product.offer && <p className="mt-1 text-xs font-medium text-sage-800">{offerLabel(line.product.offer)}<br />{lineSummary(line.product.offer, line.quantity)}</p>}
                           <div className="mt-2 flex items-center justify-between">
-                            <QuantityStepper value={line.quantity} onChange={(q) => setQuantity(key, q)} />
+                            <QuantityStepper max={20} value={line.quantity} onChange={(q) => setQuantity(key, q)} />
                             <button
                               type="button"
                               className="text-xs text-ink/50 underline-offset-2 hover:underline"

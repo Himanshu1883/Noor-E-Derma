@@ -27,6 +27,7 @@ const productSchema = new mongoose.Schema(
     netWeight: { type: String, default: "" },
     soldOrders: { type: [mongoose.Schema.Types.ObjectId], default: undefined, select: false },
     releasedOrders: { type: [mongoose.Schema.Types.ObjectId], default: undefined, select: false },
+    offer: { type: new mongoose.Schema({ buy: { type: Number, required: true }, free: { type: Number, required: true } }, { _id: false }), default: null },
     stock: { type: Number, required: true, min: 0, default: 0 },
     reserved: { type: Number, required: true, min: 0, default: 0 },
     lowStockThreshold: { type: Number, default: 8 },

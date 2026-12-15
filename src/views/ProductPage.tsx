@@ -1,5 +1,7 @@
 "use client"
 
+import { lineSummary, offerLabel } from "@/lib/offers"
+
 import { motion } from "framer-motion"
 import { Box, ChevronRight, Droplets, Play, RefreshCw, Sparkles, Sun } from "lucide-react"
 import dynamic from "next/dynamic"
@@ -178,8 +180,8 @@ export function ProductPage({ slug }: { slug: string }) {
     setCartOpen(true)
   }
 
-  const buyNow = () => {
-    void add(product, qty)
+  const buyNow = async () => {
+    if (!await add(product, qty)) return
     setCartOpen(false)
     if (user) {
       router.push("/checkout")
@@ -315,9 +317,15 @@ export function ProductPage({ slug }: { slug: string }) {
               <StarRating className="mt-4" rating={product.rating} count={product.reviewCount} />
               <div className="mt-5 flex flex-wrap items-baseline gap-3">
                 <span className="text-4xl font-semibold">{formatINR(product.price)}</span>
-                {product.compareAt ? <span className="text-lg text-ink/40 line-through">{formatINR(product.compareAt)}</span> : null}
+                {product.compareAt && product.compareAt > product.price ? <span className="text-lg text-ink/40 line-through">{formatINR(product.compareAt)}</span> : null}
                 {save > 0 ? <span className="rounded-full bg-gold-bright/20 px-2.5 py-1 text-xs font-semibold text-gold-deep">You save {save}%</span> : null}
               </div>
+              {product.offer && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-sage-800">
+                  <span className="rounded-full bg-sage-800 px-3 py-1.5 text-xs font-semibold tracking-wide text-white uppercase">{offerLabel(product.offer)}</span>
+                  <span>{lineSummary(product.offer, qty) || "Free items added automatically in your bag"}</span>
+                </div>
+              )}
               <p className="mt-1 text-xs text-ink/45">Inclusive of all taxes · {product.netWeight}</p>
               <p className="mt-5 leading-relaxed text-ink/70">{product.description}</p>
               {product.customFields?.length ? (
@@ -337,7 +345,7 @@ export function ProductPage({ slug }: { slug: string }) {
               </div>
 
               <div ref={buyRef} className="mt-7 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] gap-3">
-                <QuantityStepper value={qty} onChange={setQty} />
+                <QuantityStepper max={20} value={qty} onChange={setQty} />
                 <GoldButton variant="black" className="min-w-0 w-full px-4 py-3.5 sm:px-6" onClick={addToCart}>Add to Cart</GoldButton>
                 <WishButton product={product} size={48} />
                 <GoldButton variant="outline" className="col-span-full w-full py-3.5" onClick={buyNow}>Buy Now</GoldButton>

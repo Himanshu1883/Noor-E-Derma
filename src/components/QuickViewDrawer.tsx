@@ -1,5 +1,7 @@
 "use client"
 
+import { lineSummary, offerLabel } from "@/lib/offers"
+
 import { AnimatePresence, motion } from "framer-motion"
 import { Check, X } from "lucide-react"
 import { GoldButton } from "@/components/GoldButton"
@@ -45,6 +47,12 @@ export function QuickViewDrawer() {
               <p className="eyebrow">Quick view</p>
               <h2 className="mt-2 text-3xl">{product.name}</h2>
               <StarRating className="mt-3" rating={product.rating} count={product.reviewCount} />
+              {product.offer && (
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-sage-800">
+                  <span className="rounded-full bg-sage-800 px-3 py-1.5 text-xs font-semibold tracking-wide text-white uppercase">{offerLabel(product.offer)}</span>
+                  <span>{lineSummary(product.offer, 1) || "Free items added automatically in your bag"}</span>
+                </div>
+              )}
               <p className="mt-4 text-3xl font-semibold text-gold-deep">{formatINR(product.price)}</p>
               {product.kitIncludes ? (
                 <div className="mt-6 rounded-3xl bg-sage-50 p-5">

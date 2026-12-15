@@ -1,3 +1,4 @@
+import { bonusUnits } from "@/lib/offers"
 import mongoose from "mongoose"
 import { ApiError } from "@/lib/api"
 import { getOrCreateGuestId, getSessionUser } from "@/lib/auth/session"
@@ -54,7 +55,7 @@ export async function serializeCart(cart: Awaited<ReturnType<typeof loadCart>>) 
     .map((line) => {
       const product = byId.get(String(line.productId))
       if (!product) return null
-      const qty = Math.min(line.quantity, Math.max(1, availableStock(product)))
+      const qty = line.quantity
       return {
         productId: String(product._id),
         quantity: qty,
@@ -63,7 +64,7 @@ export async function serializeCart(cart: Awaited<ReturnType<typeof loadCart>>) 
     })
     .filter(Boolean)
   const subtotal = lines.reduce((sum, line) => sum + (line?.product.price ?? 0) * (line?.quantity ?? 0), 0)
-  const count = lines.reduce((sum, line) => sum + (line?.quantity ?? 0), 0)
+  const count = lines.reduce((sum, line) => sum + (line ? line.quantity + bonusUnits(line.product.offer, line.quantity) : 0), 0)
   return { id: String(cart._id), couponCode: cart.couponCode, lines, subtotal, count }
 }
 
@@ -75,7 +76,10 @@ export async function setCartLine(productId: string, quantity: number) {
   if (quantity > 0 && max < 1) throw new ApiError(409, "This product is out of stock")
   const cart = await loadCart()
   const pid = product._id
-  const nextQty = Math.max(0, Math.min(20, quantity, max || quantity))
+  if (quantity + bonusUnits(product.offer, quantity) > max) {
+    throw new ApiError(409, "Not enough stock for this quantity including free items.")
+  }
+  const nextQty = quantity
   const filter = { _id: cart._id }
 
   if (nextQty <= 0) {

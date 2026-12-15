@@ -36,7 +36,13 @@ export async function withOrderUpdate<T>(id: OrderDoc["_id"] | string, work: (or
 }
 
 function stockLines(order: OrderDoc) {
-  return order.lines.map(line => ({ productId: String(line.productId), quantity: line.quantity ?? 1 }))
+  // Paid and free invoice rows share one inventory operation per SKU.
+  const quantities = new Map<string, number>()
+  for (const line of order.lines) {
+    const id = String(line.productId)
+    quantities.set(id, (quantities.get(id) ?? 0) + (line.quantity ?? 1))
+  }
+  return Array.from(quantities, ([productId, quantity]) => ({ productId, quantity }))
 }
 
 export async function releaseUncommittedStock(order: OrderDoc, reason: string) {

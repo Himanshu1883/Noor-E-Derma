@@ -1,5 +1,7 @@
 "use client"
 
+import { OfferSelect, useOffers } from "@/components/admin/OfferSelect"
+import type { Offer } from "@/lib/offers"
 import { ImagePlus, Plus, Star, Trash2 } from "lucide-react"
 import { useMemo, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
@@ -20,6 +22,7 @@ export type AdminProductImage = {
 }
 
 export type AdminProduct = {
+  offer?: Offer | null
   _id?: string
   name: string
   slug: string
@@ -115,6 +118,8 @@ export function ProductForm({
   const [slug, setSlug] = useState(product?.slug ?? "")
   const [slugLocked, setSlugLocked] = useState(Boolean(product?.slug))
   const [sku, setSku] = useState(product?.sku ?? "")
+  const { offers } = useOffers()
+  const [offer, setOffer] = useState(product?.offer ?? null)
   const [price, setPrice] = useState(product?.price ? String(product.price) : "")
   const [stock, setStock] = useState(product?.stock != null ? String(product.stock) : "0")
   const [description, setDescription] = useState(product?.description ?? "")
@@ -256,7 +261,8 @@ export function ProductForm({
       slug: slugify(slug || name),
       sku: sku.trim().toUpperCase(),
       price: Number(price),
-      stock: Number(stock),
+      ...(editing && Number(stock) === product?.stock ? {} : { stock: Number(stock) }),
+      ...(offer === (product?.offer ?? null) ? {} : { offer }),
       description: description.trim(),
       active,
       tagline: tagline.trim(),
@@ -381,6 +387,9 @@ export function ProductForm({
               <input value={sku} onChange={(e) => setSku(e.target.value.toUpperCase())} placeholder="DAILYDETOX" className={inputClass} />
             </Field>
           </div>
+          <Field label="Product offer" hint="Free units are included automatically. Create new rules in Admin → Offers.">
+            <OfferSelect label="Product offer" offers={offers} value={offer} onChange={setOffer} />
+          </Field>
           <div className="grid gap-3 sm:grid-cols-[8rem_8rem_minmax(0,1fr)]">
             <Field label="Price (₹)" error={errors.price}>
               <input value={price} onChange={(e) => setPrice(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="449" className={inputClass} />

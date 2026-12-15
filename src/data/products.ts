@@ -41,6 +41,7 @@ export type FaqItem = {
 }
 
 export type Product = {
+  offer?: import("@/lib/offers").Offer | null
   id: string
   slug: string
   /** Mongo id when the product comes from the live catalog. */
@@ -139,8 +140,7 @@ export const dailyDetox: Product = {
   cardLine: "With Niacinamide, Vitamin E, BHA & Aloe Vera",
   description:
     "A daily face wash with niacinamide, vitamin E, BHA and aloe vera. On-pack benefits: cleanses deeply, refreshes skin, rejuvenates skin. 100 ml. Morning and evening, or as needed, then continue with Tan Eraser when skin looks sun-tanned or dull.",
-  price: 449,
-  compareAt: 599,
+  price: 799,
   netWeight: "100 ml",
   rating: 4.8,
   reviewCount: 96,

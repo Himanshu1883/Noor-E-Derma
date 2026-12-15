@@ -116,14 +116,14 @@ function allocateDiscount(
   })
   if (discount <= 0 || subtotal <= 0) return mapped
 
-  let remaining = Math.min(discount, subtotal)
-  return mapped.map((line, i) => {
-    const share =
-      i === mapped.length - 1
-        ? remaining
-        : Math.min(remaining, Math.round((discount * line.lineGross) / subtotal))
-    remaining = Math.max(0, remaining - share)
-    return { ...line, lineDiscount: share, lineNet: Math.max(0, line.lineGross - share) }
+  let gross = 0
+  let allocated = 0
+  return mapped.map((line) => {
+    gross += line.lineGross
+    const cumulative = Math.round((discount * gross) / subtotal)
+    const share = cumulative - allocated
+    allocated = cumulative
+    return { ...line, lineDiscount: share, lineNet: line.lineGross - share }
   })
 }
 

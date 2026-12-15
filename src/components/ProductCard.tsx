@@ -3,7 +3,9 @@
 import { motion } from "framer-motion"
 import { ArrowUpRight, Pencil, Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { offerLabel } from "@/lib/offers"
+import { api } from "@/lib/client"
+import { useEffect, useState } from "react"
 import { GoldButton } from "@/components/GoldButton"
 import { StarRating } from "@/components/StarRating"
 import { WishButton } from "@/components/WishButton"
@@ -14,7 +16,7 @@ import { cn } from "@/lib/cn"
 import { formatINR, savePercent } from "@/lib/format"
 
 export function ProductCard({
-  product,
+  product: initial,
   compact = false,
   onAdminEdit,
 }: {
@@ -22,6 +24,18 @@ export function ProductCard({
   compact?: boolean
   onAdminEdit?: () => void
 }) {
+  const [live, setLive] = useState<Product>()
+  useEffect(() => {
+    if (initial._id) return
+    let mounted = true
+    void api<{ products: Product[] }>("/api/products?limit=48")
+      .then(({ products }) => {
+        if (mounted) setLive(products.find(item => item.slug === initial.slug))
+      })
+      .catch(() => {})
+    return () => { mounted = false }
+  }, [initial._id, initial.slug])
+  const product = initial._id || live?.slug !== initial.slug ? initial : live
   const { add } = useCart()
   const { setCartOpen, openQuickView } = useUI()
   const router = useRouter()
@@ -94,7 +108,11 @@ export function ProductCard({
         ) : (
           <div className={cn("bg-peach", compact ? "aspect-[4/3]" : "aspect-square")} />
         )}
-        {save > 0 ? (
+        {product.offer ? (
+          <span className="absolute bottom-3 left-3 rounded-full bg-sage-800 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white uppercase">
+            {offerLabel(product.offer)}
+          </span>
+        ) : save > 0 ? (
           <span className="absolute bottom-3 left-3 rounded-full bg-sage-800 px-3 py-1 text-[11px] font-medium text-white">
             -{save}%
           </span>
@@ -121,7 +139,7 @@ export function ProductCard({
         <div className={cn("mt-auto flex items-end justify-between gap-3", compact ? "pt-2" : "pt-5")}>
           <div className="flex items-baseline gap-2">
             <span className={cn("font-semibold text-ink", compact ? "text-lg" : "text-2xl")}>{formatINR(product.price)}</span>
-            {product.compareAt ? <span className="text-sm text-ink/40 line-through">{formatINR(product.compareAt)}</span> : null}
+            {product.compareAt && product.compareAt > product.price ? <span className="text-sm text-ink/40 line-through">{formatINR(product.compareAt)}</span> : null}
           </div>
         </div>
         <div className={cn("grid grid-cols-[1fr_auto] gap-1.5", compact ? "mt-2" : "mt-3")}>

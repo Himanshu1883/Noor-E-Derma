@@ -3,7 +3,7 @@
 import { Lock, ShoppingBag, ShieldCheck } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 import { PageBusy, PrefillOverlay } from "@/components/Busy"
 import { QuantityStepper } from "@/components/QuantityStepper"
@@ -12,11 +12,12 @@ import { PaymentPanel } from "@/components/pay/PaymentPanel"
 import { useAuth } from "@/context/AuthContext"
 import { useCart, type CartLine } from "@/context/CartContext"
 import type { PublicAddress } from "@/lib/auth/types"
-import { api } from "@/lib/client"
+import { bonusUnits, cartSignature, lineSummary, offerLabel } from "@/lib/offers"
+import { api, bustApi } from "@/lib/client"
 import { formatINR } from "@/lib/format"
 
 type Quote = {
-  cart: { subtotal: number }
+  cart: { subtotal: number; lines: CartLine[] }
   totals: {
     subtotal: number
     discount: number
@@ -83,8 +84,8 @@ export default function CheckoutPage() {
   const [ship, setShip] = useState<Ship>(emptyShip)
   const [prefilled, setPrefilled] = useState(false)
   const lines = draft ?? bag
-  const qtyTimers = useRef<Record<string, number>>({})
-  const qtyPending = useRef<Record<string, { productId: string; quantity: number }>>({})
+  const [updating, setUpdating] = useState(false)
+  const writing = useRef(false)
 
   useEffect(() => {
     if (!ready) return
@@ -102,10 +103,12 @@ export default function CheckoutPage() {
         if (!cancelled) setPrefilled(true)
       }, wait)
     }
+    bustApi("/api/checkout")
     api<Quote>("/api/checkout")
       .then((data) => {
         if (cancelled) return
         setQuote(data)
+        setDraft(data.cart.lines)
         setCoupon((code) => code || data.totals.couponCode || "")
         if (data.razorpayEnabled === false && data.codEnabled !== false) setMethod("cod")
         else if (data.codEnabled === false && data.razorpayEnabled) setMethod("razorpay")
@@ -153,45 +156,24 @@ export default function CheckoutPage() {
 
   const lineId = (line: CartLine) => line.product.slug || line.productId
 
-  const writeQty = useCallback(async (productId: string, quantity: number) => {
+  const persistQty = async (id: string, quantity: number) => {
+    if (writing.current || pending || couponBusy) return
+    writing.current = true
+    setUpdating(true)
     try {
-      await api("/api/cart", { method: "POST", body: JSON.stringify({ productId, quantity }) })
+      await api("/api/cart", { method: "POST", body: JSON.stringify({ productId: id, quantity }) })
+      const updated = await api<Quote>("/api/checkout")
+      setDraft(updated.cart.lines)
+      setQuote(updated)
+      await refresh()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update quantity")
+    } finally {
+      writing.current = false
+      setUpdating(false)
     }
-  }, [])
-
-  const flushQty = useCallback(async () => {
-    const pending = { ...qtyPending.current }
-    qtyPending.current = {}
-    for (const timer of Object.values(qtyTimers.current)) window.clearTimeout(timer)
-    qtyTimers.current = {}
-    for (const job of Object.values(pending)) {
-      await writeQty(job.productId, job.quantity)
-    }
-  }, [writeQty])
-
-  const persistQty = (id: string, quantity: number) => {
-    const current = draft ?? bag
-    const line = current.find((item) => item.product.slug === id || item.productId === id || item.product.id === id)
-    if (!line) return
-    const productId = line.product.slug || line.productId
-    const next =
-      quantity <= 0
-        ? current.filter((item) => item.product.slug !== id && item.productId !== id && item.product.id !== id)
-        : current.map((item) =>
-            item.product.slug === id || item.productId === id || item.product.id === id ? { ...item, quantity } : item,
-          )
-    setDraft(next)
-    qtyPending.current[id] = { productId, quantity: Math.max(0, quantity) }
-    window.clearTimeout(qtyTimers.current[id])
-    qtyTimers.current[id] = window.setTimeout(() => {
-      const job = qtyPending.current[id]
-      delete qtyPending.current[id]
-      if (!job) return
-      void writeQty(job.productId, job.quantity)
-    }, 280)
   }
+
   const discount = Math.min(quote?.totals.discount ?? 0, subtotal)
   const afterDiscount = Math.max(0, subtotal - discount)
   const settings = quote?.totals.settings
@@ -207,6 +189,7 @@ export default function CheckoutPage() {
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!quote || pending || writing.current || couponBusy) return
     if (empty) return toast.error("Your bag is empty")
     if (quote?.paymentsEnabled === false) return toast.error("Checkout is temporarily paused")
     if ((quote?.minOrderAmount ?? 0) > 0 && total < (quote?.minOrderAmount ?? 0)) {
@@ -221,7 +204,6 @@ export default function CheckoutPage() {
     const form = new FormData(e.currentTarget)
     setPending(true)
     try {
-      await flushQty()
       const started = await api<{
         paymentMethod: "cod" | "razorpay"
         orderId: string
@@ -236,11 +218,13 @@ export default function CheckoutPage() {
         method: "POST",
         body: JSON.stringify({
           paymentMethod: method,
+          expectedTotal: total,
+          expectedCart: cartSignature(lines),
           name: form.get("name"),
           email: form.get("email"),
           phone: form.get("phone"),
           saveAddress: true,
-          couponCode: coupon || quote?.totals.couponCode,
+          couponCode: quote?.totals.couponCode || "",
           shipping: {
             name: form.get("name"),
             phone: form.get("phone"),
@@ -426,7 +410,7 @@ export default function CheckoutPage() {
               onMethod={setMethod}
               total={total}
               pending={pending}
-              disabled={!prefilled || empty || quote?.paymentsEnabled === false}
+              disabled={!quote || updating || couponBusy || !prefilled || empty || quote?.paymentsEnabled === false}
               onlineEnabled={quote?.razorpayEnabled !== false && quote?.paymentsEnabled !== false}
               codEnabled={quote?.codEnabled !== false && quote?.paymentsEnabled !== false}
             />
@@ -438,7 +422,7 @@ export default function CheckoutPage() {
           <div className="rounded-3xl bg-white p-5 ring-1 ring-sage-100 md:p-6">
             <div className="flex items-baseline justify-between">
               <h2 className="text-xl">Order summary</h2>
-              <span className="text-[12px] text-ink/45">{lines.reduce((s, l) => s + l.quantity, 0)} items</span>
+              <span className="text-[12px] text-ink/45">{lines.reduce((s, l) => s + l.quantity + bonusUnits(l.product.offer, l.quantity), 0)} items</span>
             </div>
 
             {empty ? (
@@ -466,9 +450,14 @@ export default function CheckoutPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium leading-tight">{line.product.name}</p>
+                        {line.product.offer && (
+                          <p className="mt-1 text-xs font-semibold text-sage-800">
+                            {offerLabel(line.product.offer)}<br />{lineSummary(line.product.offer, line.quantity)}
+                          </p>
+                        )}
                         {line.product.netWeight ? <p className="mt-0.5 text-[12px] text-ink/45">{line.product.netWeight}</p> : null}
-                        <div className="mt-2 flex items-center justify-between gap-2">
-                          <QuantityStepper value={line.quantity} onChange={(q) => void persistQty(key, q)} />
+                        <div inert={updating || pending || couponBusy} className="mt-2 flex items-center justify-between gap-2">
+                          <QuantityStepper max={20} value={line.quantity} onChange={(q) => void persistQty(key, q)} />
                           <button type="button" className="text-[11px] text-ink/40 hover:text-ink" onClick={() => void persistQty(key, 0)}>
                             Remove
                           </button>
@@ -490,7 +479,7 @@ export default function CheckoutPage() {
               />
               <button
                 type="button"
-                disabled={couponBusy || !coupon.trim()}
+                disabled={updating || couponBusy || !coupon.trim()}
                 onClick={() => void applyCoupon()}
                 className="h-10 rounded-full px-4 text-[12px] font-medium ring-1 ring-sage-200 disabled:opacity-40"
               >
@@ -513,6 +502,7 @@ export default function CheckoutPage() {
                 <dt>Shipping</dt>
                 <dd>{shippingFee === 0 ? "Free" : formatINR(shippingFee)}</dd>
               </div>
+              {tax > 0 && <div className="flex justify-between text-ink/60"><dt>Tax</dt><dd>{formatINR(tax)}</dd></div>}
               {quote?.estimatedDelivery ? (
                 <p className="text-[12px] text-ink/45">{quote.estimatedDelivery}</p>
               ) : null}

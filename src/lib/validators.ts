@@ -54,7 +54,13 @@ export const addressSchema = z.object({
   isDefault: z.boolean().optional().default(false),
 })
 
+export const offerSchema = z.object({
+  buy: z.number().int().min(1).max(20),
+  free: z.number().int().min(1).max(20),
+})
+
 export const productInputSchema = z.object({
+  offer: offerSchema.nullable().optional(),
   slug: z.string().trim().min(2).max(80).regex(/^[a-z0-9-]+$/, "Slug must be lowercase letters, numbers, and dashes"),
   sku: z.string().trim().min(2).max(40),
   name: z.string().trim().min(2).max(80),
@@ -105,6 +111,8 @@ export const productInputSchema = z.object({
 })
 
 export const checkoutSchema = z.object({
+  expectedTotal: z.number().nonnegative().optional(),
+  expectedCart: z.string().optional(),
   name: z.string().trim().min(2).max(80),
   email: z.string().trim().email(),
   phone: z.string().trim().min(8).max(20),

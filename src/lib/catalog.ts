@@ -43,6 +43,7 @@ function mapStoreProduct(doc: ProductDoc): StoreProduct & { stock: number; sku: 
     tagline: doc.tagline,
     description: doc.description,
     price: doc.price,
+    offer: doc.offer ? { buy: doc.offer.buy, free: doc.offer.free } : null,
     compareAt: doc.compareAt || undefined,
     netWeight: doc.netWeight || undefined,
     rating: doc.rating ?? 0,

@@ -1,6 +1,7 @@
 import { ApiError, json, parseJson, withHandler } from "@/lib/api"
 import { requireUser } from "@/lib/auth/session"
 import { loadCart, serializeCart } from "@/lib/commerce/cart"
+import { bonusUnits, cartSignature } from "@/lib/offers"
 import { assertCanSell } from "@/lib/commerce/inventory"
 import { quoteTotals } from "@/lib/commerce/pricing"
 import { cancelOpenCheckout, expireReservations, confirmCod } from "@/lib/commerce/orders"
@@ -24,11 +25,12 @@ export const POST = withHandler(async (request) => {
   const serialized = await serializeCart(cart)
   if (!serialized.lines.length) throw new ApiError(400, "Your bag is empty")
 
-  const dbLines = await Promise.all(serialized.lines.map(async (line) => {
+  const items = await Promise.all(serialized.lines.map(async (line) => {
     const product = await Product.findById(line!.productId)
-    if (!product) throw new ApiError(409, "A product in your bag is no longer available")
-    assertCanSell(product.stock, product.reserved, line!.quantity)
-    return {
+    if (!product?.active) throw new ApiError(409, "A product in your bag is no longer available")
+    const free = bonusUnits(product.offer, line!.quantity)
+    assertCanSell(product.stock, product.reserved, line!.quantity + free)
+    const paid = {
       productId: product._id,
       slug: product.slug,
       name: product.name,
@@ -37,9 +39,17 @@ export const POST = withHandler(async (request) => {
       price: product.price,
       quantity: line!.quantity,
     }
+    return { product, quantity: paid.quantity, paid, free }
   }))
+  const dbLines = items.flatMap(({ paid, free }) => free
+    ? [paid, { ...paid, name: paid.name + " (Free)", quantity: free, price: 0 }]
+    : [paid])
 
   const totals = await quoteTotals(dbLines.reduce((sum, line) => sum + line.price * line.quantity, 0), body.couponCode || cart.couponCode, String(user._id))
+  if ((body.expectedCart != null && body.expectedCart !== cartSignature(items)) ||
+      (body.expectedTotal != null && body.expectedTotal !== totals.total)) {
+    throw new ApiError(409, "Your bag, offer or total changed. Refresh checkout to review it.")
+  }
   if (!totals.settings.paymentsEnabled) throw new ApiError(503, "Checkout is temporarily paused")
   const minOrder = totals.settings.minOrderAmount ?? 0
   if (minOrder > 0 && totals.total < minOrder) {

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { toast } from "sonner"
+import { bonusUnits } from "@/lib/offers"
 import { api } from "@/lib/client"
 import type { Product } from "@/data/products"
 
@@ -16,7 +17,7 @@ type CartContextValue = {
   count: number
   subtotal: number
   ready: boolean
-  add: (product: Product, quantity?: number) => Promise<void>
+  add: (product: Product, quantity?: number) => Promise<boolean>
   remove: (id: string) => Promise<void>
   setQuantity: (id: string, quantity: number) => Promise<void>
   clear: () => Promise<void>
@@ -105,14 +106,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const gen = ++genRef.current
       linesRef.current = next
       setLines(next)
-      toast.success("Added to bag")
       try {
         await persist(product.slug, nextQty, gen)
+        toast.success("Added to bag")
+        return true
       } catch (err) {
-        if (genRef.current !== gen) return
+        if (genRef.current !== gen) return false
         linesRef.current = prev
         setLines(prev)
         toast.error(err instanceof Error ? err.message : "Could not add to bag")
+        return false
       }
     },
     [persist],
@@ -155,8 +158,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setLines(next)
       try {
         await persist(key, quantity, gen)
-      } catch {
+      } catch (err) {
         if (genRef.current !== gen) return
+        toast.error(err instanceof Error ? err.message : "Could not update quantity")
         linesRef.current = prev
         setLines(prev)
       }
@@ -181,7 +185,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [enqueue])
 
   const value = useMemo<CartContextValue>(() => {
-    const count = lines.reduce((sum, line) => sum + line.quantity, 0)
+    const count = lines.reduce((sum, line) => sum + line.quantity + bonusUnits(line.product.offer, line.quantity), 0)
     const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0)
     return { lines, count, subtotal, ready, refresh, add, remove, setQuantity, clear }
   }, [lines, ready, refresh, add, remove, setQuantity, clear])
