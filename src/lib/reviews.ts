@@ -17,7 +17,7 @@ export async function reviewCollection() {
   return (await connectDb()).connection.collection<MediaReview>("mediaReviews")
 }
 
-export async function readReviews() {
+async function allReviews() {
   const collection = await reviewCollection()
   const saved = await collection.find().sort({ _id: -1 }).toArray()
   const tan = await Product.findOne({ slug: "tan-eraser" }).select("_id")
@@ -36,4 +36,19 @@ export async function readReviews() {
   const byId = new Map(saved.map(item => [item._id, item]))
   const builtIns = new Set(defaults.map(item => item._id))
   return [...saved.filter(item => !builtIns.has(item._id)), ...defaults.map(item => byId.get(item._id) ?? item)]
+}
+
+export async function reviewLayout() {
+  return (await connectDb()).connection.collection<{ _id: string; order?: string[]; deleted?: string[] }>("reviewLayouts")
+}
+
+export async function readReviews() {
+  const [items, layout] = await Promise.all([
+    allReviews(),
+    reviewLayout().then(collection => collection.findOne({ _id: "store" })),
+  ])
+  const deleted = new Set(layout?.deleted)
+  const rank = new Map(layout?.order?.map((id, index) => [id, index]))
+  return items.filter(item => !deleted.has(item._id))
+    .sort((a, b) => (rank.get(a._id) ?? Infinity) - (rank.get(b._id) ?? Infinity))
 }

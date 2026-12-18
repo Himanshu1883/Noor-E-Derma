@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
+import { ArrowDown, ArrowUp, ArrowUpToLine, Trash2 } from "lucide-react"
 import { AdminBusy, AdminCard, AdminHeader, inputClass, labelClass } from "@/components/admin/ui"
 import { api } from "@/lib/client"
 import type { MediaReview } from "@/lib/reviews"
@@ -42,9 +43,30 @@ export default function ReviewsPage() {
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [file])
+  const [updating, setUpdating] = useState(false)
   if (failed) return <p>Could not load reviews. Refresh to retry.</p>
   if (!data) return <AdminBusy />
-  const busy = progress !== undefined
+  const busy = progress !== undefined || updating
+  async function changeList(method: "PUT" | "DELETE", body: { order: string[] } | { _id: string }) {
+    if (method === "DELETE" && !window.confirm("Delete this review from Admin and all storefront pages? You cannot undo this here.")) return
+    setUpdating(true)
+    try {
+      const { reviews } = await api<{ reviews: MediaReview[] }>("/api/admin/reviews", {
+        method, body: JSON.stringify(body),
+      })
+      setData(current => current && { ...current, reviews })
+      if ("_id" in body && editing?._id === body._id) select()
+      toast.success(method === "DELETE" ? "Review deleted" : "Review order saved")
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update reviews")
+    } finally { setUpdating(false) }
+  }
+  function move(from: number, to: number) {
+    if (!data) return
+    const order = data.reviews.map(item => item._id)
+    order.splice(to, 0, ...order.splice(from, 1))
+    void changeList("PUT", { order })
+  }
   function select(review?: MediaReview) {
     setEditing(review)
     setFile(undefined)
@@ -61,12 +83,12 @@ export default function ReviewsPage() {
           setProgress(0)
           try {
             const mediaId = editing ? undefined : await upload(file!, setProgress)
-            const { review } = await api<{ review: MediaReview }>("/api/admin/reviews", {
+            const { review, reviews } = await api<{ review: MediaReview; reviews?: MediaReview[] }>("/api/admin/reviews", {
               method: editing ? "PATCH" : "POST",
               body: JSON.stringify({ _id: editing?._id, mediaId, productId: fields.get("productId"),
                 placement: fields.get("placement"), verified: fields.has("verified") }),
             })
-            setData({ ...data, reviews: editing ? data.reviews.map(r => r._id === review._id ? review : r) : [review, ...data.reviews] })
+            setData({ ...data, reviews: reviews ?? data.reviews.map(r => r._id === review._id ? review : r) })
             form.reset()
             select()
             toast.success("Review saved")
@@ -95,21 +117,30 @@ export default function ReviewsPage() {
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="verified" defaultChecked={editing?.verified} /> I verified this customer review. Show the Verified badge.</label>
             {file && preview && (file.type.startsWith("video") ? <video src={preview} controls className="h-44 max-w-full" /> : <img alt="Review preview" src={preview} className="h-44 object-contain" />)}
             <div className="flex gap-4 md:col-span-2">
-              <button className={button}>{busy ? editing ? "Saving…" : "Uploading " + progress + "%" : editing ? "Save changes" : "Add review"}</button>
+              <button className={button}>{progress !== undefined ? editing ? "Saving…" : "Uploading " + progress + "%" : editing ? "Save changes" : "Add review"}</button>
               {editing && <button type="button" onClick={() => select()}>Cancel</button>}
             </div>
           </fieldset>
         </form>
       </AdminCard>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {data.reviews.map(review => <AdminCard key={review._id} className="flex items-center gap-4 p-4">
+      <h2 className="text-xl font-medium">Review order</h2>
+      <p className="mt-1 mb-4 text-sm text-ink/65">Each page shows its selected reviews in this order. Changes save automatically.</p>
+      <div className="grid gap-3">
+        {data.reviews.map((review, index) => <AdminCard key={review._id} className="flex flex-wrap items-center gap-3 p-4">
+          <span className="text-sm font-semibold text-ink/60">{index + 1}</span>
           {review.video ? <video muted preload="metadata" playsInline poster={review.poster} src={review.src} className="h-24 w-16 rounded-xl object-cover" /> :
             <img alt="" src={review.src} className="h-24 w-16 rounded-xl object-cover" />}
           <div className="min-w-0 flex-1">
             <p className="font-medium">{data.products.find(p => p._id === review.productId)?.name ?? "Product unavailable"}</p>
             <p className="text-sm text-ink/60">{placements[review.placement]} · {review.video ? "Video" : "Photo"}{review.verified && " · Verified"}</p>
           </div>
-          <button disabled={busy} className="text-sm font-semibold text-sage-800 underline" onClick={() => select(review)}>Edit</button>
+          <div className="flex w-full items-center justify-between gap-1 sm:w-auto sm:gap-3">
+            <button disabled={busy || !index} className="flex h-11 items-center gap-1 text-sm disabled:opacity-35" onClick={() => move(index, 0)}><ArrowUpToLine size={16}/>First</button>
+            <button disabled={busy || !index} aria-label={"Move review " + (index + 1) + " up"} className="grid size-11 place-items-center rounded-full bg-sage-50 disabled:opacity-35" onClick={() => move(index, index - 1)}><ArrowUp size={18}/></button>
+            <button disabled={busy || index === data.reviews.length - 1} aria-label={"Move review " + (index + 1) + " down"} className="grid size-11 place-items-center rounded-full bg-sage-50 disabled:opacity-35" onClick={() => move(index, index + 1)}><ArrowDown size={18}/></button>
+            <button disabled={busy} className="h-11 text-sm font-semibold text-sage-800 underline" onClick={() => select(review)}>Edit</button>
+            <button disabled={busy} className="flex h-11 items-center gap-1 text-sm text-red-700" onClick={() => void changeList("DELETE", { _id: review._id })}><Trash2 size={15}/>Delete</button>
+          </div>
         </AdminCard>)}
       </div>
     </>

@@ -24,7 +24,7 @@ function ReviewCard({ review, product }: { review: MediaReview; product: Item })
     <article className="glass w-[min(78vw,300px)] shrink-0 snap-start rounded-[26px] p-2.5 sm:w-[calc((100%-1rem)/2)] sm:max-w-[330px] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]">
       <div className="relative flex aspect-[9/14] flex-col overflow-hidden rounded-[19px] bg-sage-50">
         {review.video ? (
-          <video className="size-full bg-black object-contain" controls playsInline preload={review.poster ? "none" : "metadata"}
+          <video className="size-full bg-black object-contain" controls muted playsInline loop preload={review.poster ? "none" : "metadata"}
             aria-label={product.name + " customer video"} poster={review.poster} src={review.src}
             onPlay={e => {
               const video = e.currentTarget
@@ -80,12 +80,40 @@ export function Reviews({ productSlug }: { productSlug?: string }) {
     const update = () => setEdges({ start: el.scrollLeft < 2, end: el.scrollWidth - el.clientWidth - el.scrollLeft < 2 })
     const resize = new ResizeObserver(update)
     resize.observe(el)
+    const videos = Array.from(el.querySelectorAll("video"))
+    const visible = new Set<HTMLVideoElement>()
+    const playVisible = () => {
+      if (document.hidden) {
+        videos.forEach(video => video.pause())
+        return
+      }
+      if (videos.some(video => !video.paused)) return
+      const video = videos.find(item => visible.has(item))
+      if (!video) return
+      video.muted = true
+      video.playsInline = true
+      void video.play().catch(() => { /* Native controls remain available when autoplay is blocked. */ })
+    }
     const visibility = new IntersectionObserver(entries => {
-      for (const entry of entries) if (!entry.isIntersecting) (entry.target as HTMLVideoElement).pause()
-    })
+      for (const entry of entries) {
+        const video = entry.target as HTMLVideoElement
+        if (entry.intersectionRatio >= 0.5) visible.add(video)
+        else {
+          visible.delete(video)
+          video.pause()
+        }
+      }
+      playVisible()
+    }, { threshold: [0, 0.5] })
+    document.addEventListener("visibilitychange", playVisible)
     el.querySelectorAll("video").forEach(video => visibility.observe(video))
     el.addEventListener("scroll", update)
-    return () => { resize.disconnect(); visibility.disconnect(); el.removeEventListener("scroll", update) }
+    return () => {
+      resize.disconnect()
+      visibility.disconnect()
+      document.removeEventListener("visibilitychange", playVisible)
+      el.removeEventListener("scroll", update)
+    }
   }, [feed])
 
   if (!feed?.reviews.length) return null
