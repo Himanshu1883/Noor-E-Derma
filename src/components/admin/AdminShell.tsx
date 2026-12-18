@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   ChevronsLeft,
   ChevronsRight,
+  BadgeCheck,
   Gift,
   KeyRound,
   LayoutDashboard,
@@ -37,6 +38,7 @@ const links = [
   { href: "/admin/inventory", label: "Inventory", icon: Warehouse },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/password-resets", label: "Password resets", icon: KeyRound },
+  { href: "/admin/reviews", label: "Reviews", icon: BadgeCheck },
   { href: "/admin/offers", label: "Offers", icon: Gift },
   { href: "/admin/coupons", label: "Coupons", icon: Tag },
   { href: "/admin/settings", label: "Settings", icon: Settings },
@@ -184,7 +186,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          <div className="hidden lg:block lg:min-h-0 lg:flex-1">{nav}</div>
+          <div className="hidden lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">{nav}</div>
           <button
             type="button"
             onClick={toggleCollapsed}

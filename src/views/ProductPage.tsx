@@ -14,7 +14,7 @@ import { GoldButton } from "@/components/GoldButton"
 import { Molecule, type MoleculeKind } from "@/components/Molecule"
 import { ProductCard } from "@/components/ProductCard"
 import { QuantityStepper } from "@/components/QuantityStepper"
-import { PhotoReviewCard } from "@/components/PhotoReviewCard"
+import { Reviews } from "@/sections/Reviews"
 import { StarRating } from "@/components/StarRating"
 import { StickyAtcBar } from "@/components/StickyAtcBar"
 import { WishButton } from "@/components/WishButton"
@@ -23,7 +23,6 @@ import { useAuth } from "@/context/AuthContext"
 import { useCart } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
 import { getCatalog, getDetailProduct, type Benefit, type Product } from "@/data/products"
-import { reviews } from "@/data/reviews"
 import { getLenis } from "@/hooks/useLenis"
 import { useShouldRender3D } from "@/hooks/useMedia"
 import { api } from "@/lib/client"
@@ -174,7 +173,6 @@ export function ProductPage({ slug }: { slug: string }) {
   const image = gallery[active]
   const isVideo = image?.type === "video"
   const videoSlide = gallery.find((img) => img.type === "video")
-  const productReviews = reviews.filter((r) => r.productId === product.id)
   const addToCart = () => {
     void add(product, qty)
     setCartOpen(true)
@@ -427,36 +425,7 @@ export function ProductPage({ slug }: { slug: string }) {
         </ol>
       </section>
 
-      <section className="mx-auto min-w-0 max-w-7xl overflow-x-clip px-5 pt-24 md:px-8">
-        <SectionTitle eyebrow="Reviews" title={product.id === "tan-eraser" ? "Real" : "Loved by"} accent={product.id === "tan-eraser" ? "results" : "you"} />
-        {product.id === "tan-eraser" ? (
-          <>
-            <div className="mt-10 flex min-w-0 flex-wrap justify-center gap-5">
-              {productReviews.map((r) => (
-                <PhotoReviewCard key={r.id} review={r} />
-              ))}
-            </div>
-            <p className="mx-auto mt-5 max-w-md text-center text-[12px] leading-relaxed text-ink/45">
-              Client photos after one 20-minute Tan Eraser ritual. Individual results vary. Always patch-test and follow pack directions.
-            </p>
-          </>
-        ) : (
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {(productReviews.length ? productReviews : reviews.slice(0, 3)).map((r) => (
-              <figure key={r.id} className="glass rounded-[28px] p-6">
-                <StarRating rating={r.rating} />
-                <p className="mt-3 font-display text-xl">“{r.title}”</p>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink/70">{r.body}</p>
-                <figcaption className="mt-4 flex min-w-0 items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sage-800 text-xs font-semibold text-white">{r.initials}</span>
-                  <span className="min-w-0 truncate text-sm font-medium">{r.name}</span>
-                  <span className="ml-auto shrink-0 rounded-full bg-sage-50 px-2.5 py-1 text-[11px] text-sage-600">Verified Buyer</span>
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        )}
-      </section>
+      <Reviews productSlug={product.slug} />
 
       <section className="mx-auto min-w-0 max-w-3xl overflow-x-clip px-5 pt-24 md:px-8">
         <SectionTitle eyebrow="FAQ" title="Good to" accent="know" />

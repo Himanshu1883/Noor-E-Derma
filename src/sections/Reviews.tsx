@@ -1,56 +1,114 @@
 "use client"
 
-import { BadgeCheck, Star } from "lucide-react"
-import { StarRating } from "@/components/StarRating"
-import { reviews } from "@/data/reviews"
+import { ArrowLeft, ArrowRight, BadgeCheck, ShoppingBag } from "lucide-react"
+import Link from "next/link"
+import { useEffect, useRef, useState } from "react"
+import { useCart } from "@/context/CartContext"
+import { useUI } from "@/context/UIContext"
+import type { Product } from "@/data/products"
+import type { MediaReview } from "@/lib/reviews"
+import { api } from "@/lib/client"
+import { formatINR, savePercent } from "@/lib/format"
 
-const loop = [...reviews, ...reviews]
+type Item = Product & { stock: number }
+type Feed = { reviews: MediaReview[]; products: Item[] }
 
-export function Reviews() {
+function ReviewCard({ review, product }: { review: MediaReview; product: Item }) {
+  const { add } = useCart()
+  const { setCartOpen } = useUI()
+  const [busy, setBusy] = useState(false)
+  const discount = savePercent(product.price, product.compareAt)
+  const cover = product.images.find(img => img.type !== "video")
+  const soldOut = product.stock < (product.offer?.buy === 1 ? 1 + product.offer.free : 1)
   return (
-    <section id="reviews" className="overflow-hidden dewy-sage py-20 md:py-28">
-      <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-5 md:flex-row md:items-end md:px-8">
-        <div>
-          <p className="eyebrow">Reviews</p>
-          <h2 className="mt-3 text-[clamp(2.2rem,4.5vw,3.6rem)] leading-none font-medium">
-            Glowing <span className="gold-text italic">reviews</span>
-          </h2>
-        </div>
-        <div className="glass flex items-center gap-4 rounded-3xl px-5 py-3">
-          <span className="font-display text-4xl font-medium">4.8</span>
-          <div>
-            <div className="flex gap-0.5">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Star key={i} size={14} className="fill-gold-bright text-gold-bright" />
-              ))}
-            </div>
-            <p className="text-xs text-ink/55">Average from verified buyers</p>
+    <article className="glass w-[min(78vw,300px)] shrink-0 snap-start rounded-[26px] p-2.5 sm:w-[calc((100%-1rem)/2)] sm:max-w-[330px] lg:w-[calc((100%-2rem)/3)] xl:w-[calc((100%-3rem)/4)]">
+      <div className="relative flex aspect-[9/14] flex-col overflow-hidden rounded-[19px] bg-sage-50">
+        {review.video ? (
+          <video className="size-full bg-black object-contain" controls playsInline preload={review.poster ? "none" : "metadata"}
+            aria-label={product.name + " customer video"} poster={review.poster} src={review.src}
+            onPlay={e => {
+              const video = e.currentTarget
+              video.closest("section")?.querySelectorAll("video").forEach(other => { if (other !== video) other.pause() })
+            }} />
+        ) : (
+          <>
+            <img loading="lazy" src={review.src} alt={product.name + (review.second ? " before" : " customer result")}
+              className={review.second ? "h-1/2 w-full object-cover" : "size-full object-contain"} />
+            {review.second && <img loading="lazy" src={review.second} alt={product.name + " after"} className="h-1/2 w-full border-t-2 border-white object-cover" />}
+          </>
+        )}
+        {review.verified && <span className="pointer-events-none absolute top-3 left-3 flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-sage-800 shadow-sm">
+          <BadgeCheck size={15} className="fill-sage-800 text-white" /> Verified
+        </span>}
+      </div>
+      <Link href={"/product/" + product.slug} className="flex items-center gap-3 px-1 py-3">
+        {cover && <img src={cover.src} loading="lazy" alt="" className="size-13 rounded-xl bg-white object-contain" />}
+        <div className="min-w-0">
+          <h3 className="truncate !font-sans !text-sm !font-medium">{product.name}</h3>
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+            {formatINR(product.price)}
+            {discount > 0 && <><s className="text-xs font-normal text-ink/50">{formatINR(product.compareAt!)}</s><span className="text-xs text-sage-600">{discount}% off</span></>}
           </div>
         </div>
-      </div>
-      <div className="mt-10 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
-        <div className="marquee-track flex w-max gap-5 px-5">
-          {loop.map((review, i) => (
-            <figure key={`${review.id}-${i}`} className="glass w-[min(340px,calc(100vw-2.5rem))] shrink-0 rounded-[28px] p-6">
-              <StarRating rating={review.rating} />
-              <p className="mt-3 font-display text-xl">“{review.title}”</p>
-              <p className="mt-2 text-[14px] leading-relaxed text-ink/70">{review.body}</p>
-              <figcaption className="mt-5 flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-sage-800 text-sm font-semibold text-white">
-                  {review.initials}
-                </span>
-                <span className="leading-tight">
-                  <span className="block text-sm font-semibold">{review.name}</span>
-                  <span className="block text-xs text-ink/50">{review.city}</span>
-                </span>
-                {review.verified ? (
-                  <span className="ml-auto flex items-center gap-1 rounded-full bg-sage-50 px-2.5 py-1 text-[11px] font-medium text-sage-600">
-                    <BadgeCheck size={12} /> Verified Buyer
-                  </span>
-                ) : null}
-              </figcaption>
-            </figure>
-          ))}
+      </Link>
+      <button disabled={busy || soldOut} className="flex w-full items-center justify-center gap-2 rounded-full bg-sage-800 py-3 text-sm font-medium text-white transition hover:bg-ink disabled:opacity-60"
+        onClick={async () => {
+          setBusy(true)
+          try { if (await add(product)) setCartOpen(true) } finally { setBusy(false) }
+        }}>
+        <ShoppingBag size={16} /> {soldOut ? "Sold out" : busy ? "Adding…" : "Add to Cart"}
+      </button>
+    </article>
+  )
+}
+
+export function Reviews({ productSlug }: { productSlug?: string }) {
+  const [feed, setFeed] = useState<Feed>()
+  const track = useRef<HTMLDivElement>(null)
+  const [edges, setEdges] = useState({ start: true, end: true })
+  useEffect(() => {
+    let active = true
+    setFeed(undefined)
+    void api<Feed>("/api/reviews" + (productSlug ? "?product=" + encodeURIComponent(productSlug) : ""))
+      .then(data => { if (active) setFeed(data) }).catch(() => {})
+    return () => { active = false }
+  }, [productSlug])
+
+  useEffect(() => {
+    const el = track.current
+    if (!el) return
+    const update = () => setEdges({ start: el.scrollLeft < 2, end: el.scrollWidth - el.clientWidth - el.scrollLeft < 2 })
+    const resize = new ResizeObserver(update)
+    resize.observe(el)
+    const visibility = new IntersectionObserver(entries => {
+      for (const entry of entries) if (!entry.isIntersecting) (entry.target as HTMLVideoElement).pause()
+    })
+    el.querySelectorAll("video").forEach(video => visibility.observe(video))
+    el.addEventListener("scroll", update)
+    return () => { resize.disconnect(); visibility.disconnect(); el.removeEventListener("scroll", update) }
+  }, [feed])
+
+  if (!feed?.reviews.length) return null
+  return (
+    <section id="reviews" aria-label="Customer reviews" className="dewy-sage mt-16 py-16 md:py-20">
+      <div className="mx-auto max-w-7xl px-5 md:px-8">
+        <div className="mb-7 flex items-center justify-between gap-3">
+          <h2 className="text-[clamp(2rem,4vw,3.6rem)] leading-none font-medium">Customer <span className="gold-text italic">reviews</span></h2>
+          {!(edges.start && edges.end) && <div className="flex gap-2">
+            {[-1, 1].map(dir => <button key={dir} aria-label={dir < 0 ? "Previous review" : "Next review"}
+              disabled={dir < 0 ? edges.start : edges.end}
+              className="glass grid size-11 place-items-center rounded-full text-sage-800 hover:bg-white disabled:opacity-40"
+              onClick={() => {
+                const el = track.current
+                if (el?.firstElementChild) el.scrollBy({ left: dir * (el.firstElementChild.clientWidth + 16), behavior: "smooth" })
+              }}>{dir < 0 ? <ArrowLeft size={19} /> : <ArrowRight size={19} />}</button>)}
+          </div>}
+        </div>
+        <div ref={track} className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-4 [scrollbar-width:none]">
+          {feed.reviews.map(review => {
+            const product = feed.products.find(p => p._id === review.productId)
+            return product && <ReviewCard key={review._id} product={product} review={review} />
+          })}
         </div>
       </div>
     </section>
