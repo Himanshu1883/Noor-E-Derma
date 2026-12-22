@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
-import { JsonLd } from "@/components/seo/JsonLd"
-import { homeFaqs } from "@/data/faq"
-import { HOME_TITLE, SITE_DESCRIPTION, faqLd, pageMeta } from "@/lib/seo"
+import { HOME_TITLE, SITE_DESCRIPTION, pageMeta } from "@/lib/seo"
 import { HomePage } from "@/views/HomePage"
 
 export async function generateMetadata({
@@ -20,10 +18,5 @@ export async function generateMetadata({
 }
 
 export default function Page() {
-  return (
-    <>
-      <JsonLd data={faqLd(homeFaqs)} />
-      <HomePage />
-    </>
-  )
+  return <HomePage />
 }

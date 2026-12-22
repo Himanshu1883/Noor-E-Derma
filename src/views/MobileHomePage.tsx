@@ -1,12 +1,12 @@
 "use client"
 
-import { ArrowRight, ChevronDown, Headphones, PackageSearch, Truck } from "lucide-react"
+import { ArrowRight, Headphones, PackageSearch, Truck } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
-import { homeFaqs } from "@/data/faq"
 import { NAV_PRIMARY } from "@/data/site"
 import { Reviews } from "@/sections/Reviews"
-import { MobileBrandIntro, MobileResults, MobileScience } from "@/sections/MobileShowcase"
+import { Ingredients } from "@/sections/Ingredients"
+import { MobileBrandIntro, MobileResults } from "@/sections/MobileShowcase"
 import { api } from "@/lib/client"
 import type { Product } from "@/data/products"
 import { CardsSkeleton } from "@/components/Skeleton"
@@ -20,22 +20,16 @@ const sets = [
   { slug: "tan-eraser-kit", label: "Ritual Kit", contents: "Tan Eraser lotion, travel bottle, jar, brush and mixing bowl." },
   { slug: "glow-duo", label: "Glow Duo", contents: "Daily Detox Face Wash and Tan Eraser." },
 ]
-const routines = [
-  { slug: "daily-detox-face-wash", label: "Face Wash" },
-  { slug: "tan-eraser", label: "Tan Eraser" },
-]
 
-function ProductSection({ products, guide = false }: { products: Item[]; guide?: boolean }) {
+function ProductSection({ products }: { products: Item[] }) {
   const [choice, setChoice] = useState("")
-  const options = guide ? routines : sets
-  const available = options.filter(option => products.some(p => p.slug === option.slug && (!guide || p.howToUse.length)))
+  const available = sets.filter(option => products.some(p => p.slug === option.slug))
   const selection = available.find(option => option.slug === choice) ?? available[0]
   const product = products.find(item => item.slug === selection?.slug)
   if (!product) return null
-  const photo = product.images.find(image => image.type !== "video")
-  const title = guide ? "How to use" : "Inside the sets"
+  const title = "Inside the sets"
   return (
-    <section id={guide ? "routine" : "sets"} className={guide ? "scroll-mt-20 bg-[#fbf6ee]" : "scroll-mt-20"}>
+    <section id="sets" className="scroll-mt-20">
       <div className="mx-auto max-w-lg px-4 py-8">
         <h2>{title}</h2>
         {available.length > 1 && (
@@ -49,30 +43,8 @@ function ProductSection({ products, guide = false }: { products: Item[]; guide?:
           </div>
         )}
         <div className="mt-5" aria-live="polite">
-          {guide ? (
-            <>
-              <div className="flex items-center gap-3">
-                {photo && <img alt="" loading="lazy" className="size-20 rounded-lg object-contain" src={photo.src} />}
-                <div>
-                  <h3 className="font-pcard text-base">{product.name}</h3>
-                  <p className="mt-1 text-sm leading-relaxed text-ink/70">{product.actives.map(active => active.name).join(" · ")}</p>
-                </div>
-              </div>
-              <ol className="my-5 space-y-3">
-                {product.howToUse.map((step, index) => (
-                  <li key={index} className="flex items-start gap-3 text-[15px] leading-6">
-                    <span aria-hidden className="font-display text-xl leading-6 text-gold-deep">{String(index + 1).padStart(2, "0")}</span>
-                    {step.body || step.title}
-                  </li>
-                ))}
-              </ol>
-              <p className="text-[13px] text-ink/70">Patch test first and follow the directions on your pack.</p>
-              <Link href="/how-to-use" className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium">Full routine guide <ArrowRight size={16} /></Link>
-            </>
-          ) : (
-            <HomeProductCard key={product.slug} product={product}
-              contents={product.kitIncludes?.join(" · ") || sets.find(set => set.slug === product.slug)?.contents} />
-          )}
+          <HomeProductCard key={product.slug} product={product}
+            contents={product.kitIncludes?.join(" · ") || selection.contents} />
         </div>
       </div>
     </section>
@@ -219,22 +191,7 @@ export function MobileHomePage({ ready }: { ready: boolean }) {
       <MobileResults />
       {ready && <Reviews instant />}
       {products && !!singles?.length && <ProductSection products={products} />}
-      {products && <ProductSection products={products} guide />}
-      <MobileScience />
-
-      <section id="faq" className="mx-auto grid max-w-7xl scroll-mt-20 gap-4 px-4 pt-9 pb-1">
-        <h2>Frequently asked questions</h2>
-        <div>
-          {homeFaqs.map(({ q, a }) => (
-            <details key={q} className="group border-b border-sage-100 last:border-b-0">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 font-medium [&::-webkit-details-marker]:hidden">
-                {q}<ChevronDown size={18} className="group-open:rotate-180" />
-              </summary>
-              <p className="pb-5 text-[15px] leading-relaxed text-ink/75">{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <Ingredients />
       <MobileBrandIntro />
       <OrderHelp />
     </main>

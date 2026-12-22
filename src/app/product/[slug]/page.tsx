@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { JsonLd } from "@/components/seo/JsonLd"
+import { productFaqs } from "@/data/faq"
 import { dailyDetox, getDetailProduct, glowDuo, tanEraser, tanEraserKit } from "@/data/products"
 import { connectDb } from "@/lib/db"
 import { breadcrumbLd, faqLd, firstProductImage, pageMeta, productLd } from "@/lib/seo"
@@ -61,7 +62,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const product = catalog ?? live
   if (!product) notFound()
 
-  const faqs = (catalog?.faqs?.length ? catalog.faqs : live?.faqs) ?? []
+  const faqs = productFaqs(slug, live?.faqs)
 
   return (
     <>

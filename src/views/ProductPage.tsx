@@ -9,10 +9,8 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { ProductSkeleton } from "@/components/Skeleton"
-import { Accordion } from "@/components/Accordion"
-import { Bubbles } from "@/components/Bubbles"
 import { GoldButton } from "@/components/GoldButton"
-import { Molecule, type MoleculeKind } from "@/components/Molecule"
+import { ProductFaq, ProductGuide, ProductGuideLinks } from "@/components/ProductGuide"
 import { ProductCard } from "@/components/ProductCard"
 import { playProductVideo, ProductVideo } from "@/components/ProductVideo"
 import { QuantityStepper } from "@/components/QuantityStepper"
@@ -31,7 +29,6 @@ import { MobileProductPage } from "@/views/MobileProductPage"
 import { api } from "@/lib/client"
 import { cn } from "@/lib/cn"
 import { formatINR, savePercent } from "@/lib/format"
-import { gsap, registerGsap } from "@/lib/gsap"
 
 const ProductBoxScene = dynamic(() => import("@/three/ProductBoxScene"), { ssr: false })
 
@@ -42,15 +39,6 @@ const benefitIcon: Record<Benefit["icon"], typeof Sun> = {
   leaf: Sparkles,
   refresh: RefreshCw,
   face: Sparkles,
-}
-
-const moleculeFor: Record<string, MoleculeKind> = {
-  Glutathione: "glutathione",
-  "Kojic Acid": "kojic",
-  Niacinamide: "niacinamide",
-  "Vitamin E": "vitamin-e",
-  BHA: "bha",
-  "Aloe Vera": "aloe",
 }
 
 function SectionTitle({ eyebrow, title, accent }: { eyebrow: string; title: string; accent: string }) {
@@ -94,7 +82,6 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
   const [viewer, setViewer] = useState(false)
   const [sticky, setSticky] = useState(false)
   const buyRef = useRef<HTMLDivElement>(null)
-  const timelineRef = useRef<HTMLOListElement>(null)
   const spin = useRef(0.5)
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -112,20 +99,6 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
     const io = new IntersectionObserver(([e]) => setSticky(!e.isIntersecting && e.boundingClientRect.top < 0))
     io.observe(el)
     return () => io.disconnect()
-  }, [slug])
-
-  useEffect(() => {
-    registerGsap()
-    const el = timelineRef.current
-    if (!el) return
-    const ctx = gsap.context(() => {
-      gsap.fromTo(".timeline-fill", { scaleY: 0 }, {
-        scaleY: 1,
-        ease: "none",
-        scrollTrigger: { trigger: el, start: "top 70%", end: "bottom 60%", scrub: true },
-      })
-    }, el)
-    return () => ctx.revert()
   }, [slug])
 
   const related = useMemo(() => getCatalog().filter((p) => p.id !== product?.id), [product])
@@ -316,6 +289,7 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
 
               <div className="mt-5">
                 <TrustBadges />
+                <ProductGuideLinks product={product} />
               </div>
           </div>
         </div>
@@ -346,58 +320,10 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
         </div>
       </section>
 
-      <section className="relative mt-24 overflow-hidden dewy-sage py-20">
-        <Bubbles count={8} />
-        <div className="relative mx-auto max-w-7xl px-5 md:px-8">
-          <SectionTitle eyebrow="Key ingredients" title="Clean" accent="science" />
-          <p className="mt-3 text-center text-sm text-ink/55">Named actives, as printed on the pack.</p>
-          <div className={cn("mt-10 grid gap-4", product.actives.length > 2 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-2")}>
-            {product.actives.map((a) => (
-              <div key={a.name} className="group glass rounded-[32px] p-6">
-                <div className="flex h-28 items-center justify-center rounded-3xl bg-white/70">
-                  <Molecule kind={moleculeFor[a.name] ?? "aloe"} className="w-36" />
-                </div>
-                <h3 className="mt-5 text-2xl font-medium">{a.name}</h3>
-                <p className="mt-3 text-sm text-ink/60">{a.note}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto min-w-0 max-w-3xl overflow-x-clip px-5 pt-24 md:px-8">
-        <SectionTitle eyebrow="How to use" title="Your" accent="ritual" />
-        <ol ref={timelineRef} className="relative mt-12 space-y-5">
-          <span className="absolute top-6 bottom-6 left-6 w-0.5 bg-sage-100" />
-          <span className="timeline-fill absolute top-6 bottom-6 left-6 w-0.5 origin-top gold-fill" />
-          {product.howToUse.map((step) => (
-            <motion.li
-              key={step.step}
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              className="relative flex gap-5"
-            >
-              <span className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white font-display text-lg text-gold-deep ring-2 ring-gold/40">
-                {step.step}
-              </span>
-              <div className="glass min-w-0 flex-1 rounded-3xl p-5">
-                <h3 className="text-xl font-medium">{step.title}</h3>
-                <p className="mt-1 text-ink/65">{step.body}</p>
-              </div>
-            </motion.li>
-          ))}
-        </ol>
-      </section>
-
+      <ProductGuide product={product} />
       <Reviews productSlug={product.slug} />
 
-      <section className="mx-auto min-w-0 max-w-3xl overflow-x-clip px-5 pt-24 md:px-8">
-        <SectionTitle eyebrow="FAQ" title="Good to" accent="know" />
-        <div className="mt-10">
-          <Accordion items={product.faqs} />
-        </div>
-      </section>
+      <ProductFaq product={product} />
 
       <section className="mx-auto min-w-0 max-w-7xl overflow-x-clip px-5 pt-24 pb-24 md:px-8">
         <SectionTitle eyebrow="Pairs well with" title="Complete the" accent="ritual" />

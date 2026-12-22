@@ -1,6 +1,3 @@
-"use client"
-
-import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/cn"
 
 export type MoleculeKind = "niacinamide" | "bha" | "glutathione" | "kojic" | "vitamin-e" | "aloe"
@@ -93,46 +90,34 @@ function build(kind: MoleculeKind): { atoms: Atom[]; bonds: (readonly [Atom, Ato
 }
 
 export function Molecule({ kind, className }: { kind: MoleculeKind; className?: string }) {
-  const ref = useRef<SVGSVGElement>(null)
-  const [on, setOn] = useState(false)
   const { atoms, bonds } = build(kind)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(([entry]) => entry.isIntersecting && setOn(true), { threshold: 0.4 })
-    io.observe(el)
-    return () => io.disconnect()
-  }, [])
-
   return (
-    <svg ref={ref} viewBox="0 0 116 100" className={cn("molecule overflow-visible", on && "is-on", className)} aria-hidden>
-      <g className="orbit" opacity="0.5">
+    <svg viewBox="0 0 116 100" className={cn("overflow-visible", className)} aria-hidden>
+      <g opacity="0.5">
         <ellipse cx="58" cy="50" rx="54" ry="20" fill="none" style={{ stroke: "var(--t-200)" }} strokeDasharray="2 5" />
       </g>
       {bonds.map(([a, b], i) => (
         <line
           key={i}
-          className="bond"
           x1={a.x}
           y1={a.y}
           x2={b.x}
           y2={b.y}
           strokeWidth="2"
           strokeLinecap="round"
-          style={{ stroke: "var(--t-600)", transitionDelay: `${i * 70}ms` }}
+          style={{ stroke: "var(--t-600)" }}
         />
       ))}
       {atoms.map((a, i) =>
         a.label ? (
-          <g key={i} className="atom">
+          <g key={i}>
             <circle cx={a.x} cy={a.y} r={a.label.length > 2 ? 9 : 7} fill={a.gold ? "#fff7e0" : "#fff"} style={{ stroke: a.gold ? "#b8860b" : "var(--t-600)" }} strokeWidth="1.4" />
             <text x={a.x} y={a.y + 2.6} textAnchor="middle" fontSize={a.label.length > 2 ? 5.5 : 7} fontFamily="Archivo, sans-serif" fontWeight="500" style={{ fill: a.gold ? "#8a6212" : "var(--t-800)" }}>
               {a.label}
             </text>
           </g>
         ) : (
-          <circle key={i} className="atom" cx={a.x} cy={a.y} r={a.gold ? 4 : 3} style={{ fill: a.gold ? "#e3b341" : "var(--t-400)" }} />
+          <circle key={i} cx={a.x} cy={a.y} r={a.gold ? 4 : 3} style={{ fill: a.gold ? "#e3b341" : "var(--t-400)" }} />
         ),
       )}
     </svg>

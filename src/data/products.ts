@@ -33,6 +33,7 @@ export type HowToStep = {
   step: number
   title: string
   body: string
+  detail?: string
 }
 
 export type FaqItem = {
@@ -109,7 +110,7 @@ export const tanEraser: Product = {
   howToUse: [
     { step: 1, title: "Cleanse", body: "Start with a clean face or body using Daily Detox Face Wash." },
     { step: 2, title: "Apply", body: "Smooth an even layer of Tan Eraser over sun-tanned or dull-looking areas." },
-    { step: 3, title: "Wait 20 minutes", body: "Leave on as directed on pack — erases tan in 20 minutes." },
+    { step: 3, title: "Wait 20 minutes", body: "Leave on as directed on pack — erases tan in 20 minutes.", detail: "Leave the even layer of Tan Eraser in place for 20 minutes, following the directions on your pack." },
     { step: 4, title: "Rinse", body: "Rinse with lukewarm water and pat dry." },
     { step: 5, title: "Glow", body: "Follow with moisturiser. Use sunscreen in the day." },
   ],
@@ -164,7 +165,7 @@ export const dailyDetox: Product = {
     { step: 1, title: "Wet", body: "Splash face with lukewarm water." },
     { step: 2, title: "Cleanse", body: "Work a small amount into a light lather. Massage for 30–60 seconds." },
     { step: 3, title: "Rinse", body: "Rinse thoroughly and pat dry." },
-    { step: 4, title: "Follow", body: "Continue with Tan Eraser when treating dull, sun-tanned skin." },
+    { step: 4, title: "Follow", body: "Continue with Tan Eraser when treating dull, sun-tanned skin.", detail: "If you’re using Tan Eraser for sun-tanned or dull-looking skin, apply it after cleansing. Finish your routine with moisturiser and daytime sunscreen." },
   ],
   faqs: [
     {
@@ -215,7 +216,7 @@ export const tanEraserKit: Product = {
   howToUse: [
     { step: 1, title: "Prep", body: "Cleanse the skin. Mix a small amount of jar formula in the bowl with the brush if using the polish step." },
     { step: 2, title: "Apply", body: "Smooth Tan Eraser lotion over sun-tanned or dull-looking areas on face or body." },
-    { step: 3, title: "Wait 20 minutes", body: "On-pack: erases tan in 20 minutes." },
+    { step: 3, title: "Wait 20 minutes", body: "On-pack: erases tan in 20 minutes.", detail: "Leave Tan Eraser on the areas where you applied it for 20 minutes, following the directions on the pack." },
     { step: 4, title: "Rinse", body: "Rinse with lukewarm water and pat dry. Moisturise; wear sunscreen in the day." },
   ],
   faqs: [
@@ -268,10 +269,10 @@ export const glowDuo: Product = {
     { name: "Niacinamide, Vitamin E, BHA, Aloe Vera", note: "Daily Detox" },
   ],
   howToUse: [
-    { step: 1, title: "Cleanse", body: "Daily Detox Face Wash — wet, lather, rinse." },
+    { step: 1, title: "Cleanse", body: "Daily Detox Face Wash — wet, lather, rinse.", detail: "Wet your face with lukewarm water. Lather a small amount of Daily Detox Face Wash, massage for 30–60 seconds, then rinse and pat dry." },
     { step: 2, title: "Apply Tan Eraser", body: "Smooth an even layer over sun-tanned or dull-looking skin." },
-    { step: 3, title: "Wait 20 minutes", body: "On-pack: erases tan in 20 minutes." },
-    { step: 4, title: "Rinse & glow", body: "Rinse, moisturise, and wear sunscreen in the day." },
+    { step: 3, title: "Wait 20 minutes", body: "On-pack: erases tan in 20 minutes.", detail: "Leave Tan Eraser on the areas where you applied it for 20 minutes, following the directions on the pack." },
+    { step: 4, title: "Rinse & glow", body: "Rinse, moisturise, and wear sunscreen in the day.", detail: "Rinse with lukewarm water, pat dry and apply moisturiser. Use sunscreen during the day." },
   ],
   faqs: [
     {

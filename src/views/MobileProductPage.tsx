@@ -1,12 +1,12 @@
 "use client"
 
 
-import { ArrowRight, ChevronDown, ChevronRight, Expand, Gift, Play, ShoppingBag, X } from "lucide-react"
+import { ChevronRight, Expand, Gift, Play, ShoppingBag, X } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import { HomeProductCard } from "@/components/HomeProductCard"
-import { Molecule } from "@/components/Molecule"
+import { ProductFaq, ProductGuide, ProductGuideLinks } from "@/components/ProductGuide"
 import { playProductVideo, ProductVideo } from "@/components/ProductVideo"
 import { QuantityStepper } from "@/components/QuantityStepper"
 import { StarRating } from "@/components/StarRating"
@@ -15,7 +15,6 @@ import { WishButton } from "@/components/WishButton"
 import { useAuth } from "@/context/AuthContext"
 import { useCart } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
-import { ingredients } from "@/data/ingredients"
 import type { Product } from "@/data/products"
 import { api } from "@/lib/client"
 import { formatINR, savePercent } from "@/lib/format"
@@ -202,43 +201,10 @@ function Details({ product }: { product: Item }) {
         </ul>
       </section>}
 
-      {!!product.actives.length && <section className="px-4 pt-7">
-        <p className="mb-1 text-[11px] font-semibold tracking-[.15em] text-gold-deep uppercase">Key ingredients</p>
-        <h2>Clean <em className="text-gold-deep">science</em></h2>
-        <p className="mt-2 text-ink/65">Named actives, as printed on the pack.</p>
-        <div className="mt-4 divide-y divide-sage-100 border-y border-sage-100">
-          {product.actives.map((active, index) => {
-            const molecule = ingredients.find(item => item.name.toLowerCase() === active.name.toLowerCase())
-            return <div key={index} className="flex items-center gap-4 py-3">
-              {molecule && <Molecule kind={molecule.id} className="w-16 shrink-0" />}
-              <div><h3 className="font-pcard text-base">{active.name}</h3><p className="mt-1 text-ink/70">{active.note}</p></div>
-            </div>
-          })}
-        </div>
-        <Link href="/ingredients" className="mt-2 inline-flex min-h-11 items-center gap-2 font-medium">Ingredient guide <ArrowRight size={15} /></Link>
-      </section>}
-
-      {!!product.howToUse.length && <section className="px-4 py-7">
-        <h2>How to use</h2>
-        <ol className="mt-5 space-y-5">
-          {product.howToUse.map((step, i) => <li key={i} className="flex gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-sage-50 font-medium">{step.step}</span>
-            <div><h3 className="font-pcard text-base">{step.title}</h3><p className="mt-1 text-ink/75">{step.body}</p></div>
-          </li>)}
-        </ol>
-      </section>}
-
+      <ProductGuide product={product} />
       <Reviews productSlug={product.slug} instant />
 
-      {!!product.faqs.length && <section className="px-4 pt-7">
-        <h2 className="mb-3">Frequently asked questions</h2>
-        {product.faqs.map((faq, i) => <details key={i} className="group border-b border-sage-100">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
-            {faq.q}<ChevronDown size={17} className="shrink-0 group-open:rotate-180" />
-          </summary>
-          <p className="pb-4 leading-relaxed text-ink/75">{faq.a}</p>
-        </details>)}
-      </section>}
+      <ProductFaq product={product} />
     </>
   )
 }
@@ -259,6 +225,7 @@ export function MobileProductPage({ product }: { product?: Item | null }) {
         </nav>
         <Gallery product={product} />
         <Purchase product={product} />
+        <ProductGuideLinks product={product} />
       </div>
       <Details product={product} />
       {!!related.length && <section className="px-4 pt-8">

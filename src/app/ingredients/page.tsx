@@ -21,7 +21,7 @@ export default function Page() {
         accent="inside"
         lede="Named actives from the packs. Decorative molecules are illustrative, not exact chemistry."
       />
-      <Ingredients />
+      <Ingredients expanded />
     </main>
   )
 }
