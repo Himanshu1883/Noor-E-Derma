@@ -1,11 +1,10 @@
 "use client"
 
-import { CheckCircle2, Lock, Mail, Shield } from "lucide-react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { AccountCard, fieldClass } from "@/components/account/ui"
-import { GoldButton } from "@/components/GoldButton"
+import { AccountCard, AccountTitle, SectionHeading, Verification, action, fieldClass, primary } from "@/components/account/ui"
 import { PasswordField } from "@/components/PasswordField"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/client"
@@ -13,11 +12,11 @@ import { api } from "@/lib/client"
 export default function SecurityPage() {
   const { user, logout } = useAuth()
   const router = useRouter()
-  const [twoFa, setTwoFa] = useState(false)
   const [pending, setPending] = useState(false)
 
   const changePassword = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (pending) return
     const form = new FormData(e.currentTarget)
     setPending(true)
     try {
@@ -27,7 +26,7 @@ export default function SecurityPage() {
       })
       toast.success(data.message)
       await logout({ silent: true })
-      router.push("/?auth=login")
+      router.replace("/?auth=login")
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not change password")
     } finally {
@@ -36,65 +35,32 @@ export default function SecurityPage() {
   }
 
   return (
-    <div>
-      <p className="eyebrow">Account</p>
-      <h1 className="mt-2 text-4xl md:text-5xl">Security</h1>
-      <p className="mt-2 text-sm text-ink/55">Password, email verification, and extra protection for your account.</p>
-
-      <div className="mt-6 grid gap-5 lg:grid-cols-2">
+    <>
+      <AccountTitle title="Security" />
+      <div className="grid items-start gap-4 md:grid-cols-2">
         <AccountCard>
-          <h2 className="mb-4 flex items-center gap-2 text-lg">
-            <Lock size={18} className="text-gold-deep" /> Change password
-          </h2>
-          <form onSubmit={changePassword} className="space-y-3">
-            <PasswordField name="currentPassword" placeholder="Current password" autoComplete="current-password" className={fieldClass} />
-            <PasswordField name="newPassword" placeholder="New password (8+ chars)" autoComplete="new-password" minLength={8} className={fieldClass} />
-            <GoldButton type="submit" size="sm" loading={pending}>
-              {pending ? "Updating" : "Update password"}
-            </GoldButton>
-          </form>
-        </AccountCard>
-
-        <AccountCard>
-          <h2 className="mb-4 flex items-center gap-2 text-lg">
-            <Shield size={18} className="text-gold-deep" /> Account protection
-          </h2>
-          <div className="flex items-start justify-between gap-3 border-b border-sage-50 pb-4">
-            <div className="flex gap-3">
-              <Mail size={16} className="mt-0.5 text-ink/40" />
-              <div>
-                <p className="text-sm font-medium">Email verification</p>
-                <p className="text-[12px] text-ink/50">{user?.email}</p>
-              </div>
-            </div>
-            {user?.emailVerified ? (
-              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-700">
-                <CheckCircle2 size={14} /> Verified
-              </span>
-            ) : (
-              <span className="text-[12px] text-amber-800">Pending</span>
-            )}
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">Two-factor authentication</p>
-              <p className="text-[12px] text-ink/50">An extra step at sign-in. Rolling out at launch.</p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={twoFa}
-              onClick={() => {
-                setTwoFa((v) => !v)
-                toast("Two-factor authentication will be available at launch.")
-              }}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${twoFa ? "gold-fill" : "bg-sage-100"}`}
-            >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${twoFa ? "left-[22px]" : "left-0.5"}`} />
+          <SectionHeading title="Change password" />
+          <form onSubmit={changePassword} className="space-y-4">
+            <PasswordField label="Current password" name="currentPassword" autoComplete="current-password" className={fieldClass + " !pr-12"} />
+            <PasswordField label="New password" name="newPassword" autoComplete="new-password" minLength={8} className={fieldClass + " !pr-12"} />
+            <p className="text-[13px] leading-relaxed text-ink/75">Use 8 to 72 characters with at least one letter and one number. After saving, you’ll need to sign in again.</p>
+            <button type="submit" className={primary + " w-full"} disabled={pending}>
+              {pending ? "Updating…" : "Update password"}
             </button>
+          </form>
+          <Link className={action + " mt-1"} href="/forgot-password">Forgot your password?</Link>
+        </AccountCard>
+        <AccountCard>
+          <SectionHeading title="Account protection" />
+          <p className="mb-2 text-sm">{user?.email}</p>
+          <Verification verified={!!user?.emailVerified} />
+          {!user?.emailVerified && <p className="mt-2 text-[13px] text-ink/75">Check your inbox for the verification link.</p>}
+          <div className="mt-5 border-t border-sage-100 pt-5">
+            <h3 className="text-xl">Two-factor authentication</h3>
+            <p className="mt-1 text-sm text-ink/70">Unavailable for this account.</p>
           </div>
         </AccountCard>
       </div>
-    </div>
+    </>
   )
 }

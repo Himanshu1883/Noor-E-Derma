@@ -43,7 +43,7 @@ export function PasswordField({
   const [show, setShow] = useState(false)
   return (
     <label className="block">
-      {label ? <span className="mb-1.5 block text-[12px] tracking-[0.16em] text-ink/50 uppercase">{label}</span> : null}
+      {label ? <span className="mb-1.5 block text-[13px] font-medium text-ink/80">{label}</span> : null}
       <span className="relative block">
         <input
           name={name}
@@ -57,7 +57,7 @@ export function PasswordField({
         <button
           type="button"
           onClick={() => setShow((v) => !v)}
-          className="absolute top-1/2 right-3 -translate-y-1/2 text-ink/40 transition hover:text-ink"
+          className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-items-center text-ink/60 hover:text-ink"
           aria-label={show ? "Hide password" : "Show password"}
         >
           {show ? <EyeShut /> : <EyeOpen />}

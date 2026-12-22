@@ -1,152 +1,96 @@
 "use client"
 
-import { AnimatePresence, motion } from "framer-motion"
-import {
-  CircleHelp,
-  Heart,
-  LayoutDashboard,
-  LogOut,
-  MapPin,
-  Menu,
-  Shield,
-  ShoppingBag,
-  Store,
-  UserRound,
-  X,
-} from "lucide-react"
+import { ArrowLeft, ChevronRight, CircleHelp, Heart, LayoutDashboard, LogOut, MapPin, ShieldCheck, ShoppingBag, UserRound } from "lucide-react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { useState } from "react"
-import { Avatar } from "@/components/account/ui"
-import { InlineBusy } from "@/components/Busy"
+import { useState, type ReactNode } from "react"
 import { Logo } from "@/components/Logo"
+import { RowsSkeleton } from "@/components/Skeleton"
 import { useAuth } from "@/context/AuthContext"
-import { cn } from "@/lib/cn"
 
 const links = [
   { href: "/account", label: "Profile", icon: UserRound },
   { href: "/account/orders", label: "Orders", icon: ShoppingBag },
   { href: "/account/addresses", label: "Addresses", icon: MapPin },
   { href: "/account/wishlist", label: "Wishlist", icon: Heart },
-  { href: "/account/security", label: "Security", icon: Shield },
+  { href: "/account/security", label: "Security", icon: ShieldCheck },
   { href: "/account/help", label: "Help", icon: CircleHelp },
 ]
 
-function isActive(pathname: string, href: string) {
-  if (href === "/account") return pathname === "/account"
-  return pathname === href || pathname.startsWith(`${href}/`)
-}
-
-export function AccountShell({ children }: { children: React.ReactNode }) {
+export function AccountShell({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const { user, loading, logout } = useAuth()
   const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const profile = pathname === "/account"
+  const order = pathname.startsWith("/account/orders/")
+  const back = order ? links[1] : profile ? { href: "/shop", label: "Shop" } : { href: "/account", label: "Account" }
 
-  const signOut = async () => {
+  async function signOut() {
+    setLeaving(true)
     await logout()
-    router.push("/")
+    router.replace("/")
   }
 
-  const nav = (
-    <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible lg:px-3">
-      {links.map((link) => {
-        const Icon = link.icon
-        const active = isActive(pathname, link.href)
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            onClick={() => setOpen(false)}
-            className={cn(
-              "flex items-center gap-2.5 rounded-2xl px-3 py-2.5 text-[13px] font-medium whitespace-nowrap transition",
-              active ? "bg-[#f3e6c8] text-gold-deep" : "text-ink/60 hover:bg-[#faf6ec] hover:text-ink",
-            )}
-          >
-            <Icon size={16} />
-            {link.label}
-          </Link>
-        )
-      })}
-    </nav>
+  const actions = (
+    <>
+      {user?.role === "admin" && (
+        <Link href="/admin" className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm hover:bg-sage-50">
+          <LayoutDashboard size={17} /> Admin dashboard
+        </Link>
+      )}
+      <button type="button" onClick={signOut} disabled={leaving}
+        className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm text-ink/75 hover:bg-sage-50">
+        <LogOut size={17} /> {leaving ? "Signing out…" : "Sign out"}
+      </button>
+    </>
   )
 
-  if (loading) {
-    return (
-      <div className="grid min-h-svh place-items-center bg-[#fbf6ea]">
-        <InlineBusy label="Loading account" />
-      </div>
-    )
-  }
-
   return (
-    <div className="min-h-svh min-w-0 max-w-full overflow-x-clip bg-[#fbf6ea] text-ink">
-      <div className="lg:grid lg:grid-cols-[240px_1fr]">
-        <aside className="border-b border-sage-100 bg-ivory lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-b-0">
-          <div className="flex items-center justify-between gap-3 px-4 py-4 lg:block lg:px-5 lg:pt-6">
-            <Logo imgClassName="h-10 md:h-11" />
-            <button
-              type="button"
-              className="grid h-10 w-10 place-items-center rounded-full bg-white ring-1 ring-sage-100 lg:hidden"
-              onClick={() => setOpen((v) => !v)}
-              aria-label={open ? "Close menu" : "Open menu"}
-            >
-              {open ? <X size={16} /> : <Menu size={16} />}
-            </button>
-            <Link
-              href="/"
-              className="mt-5 hidden items-center gap-2 rounded-2xl bg-[#faf6ec] px-3 py-2.5 text-[12px] font-medium text-sage-800 ring-1 ring-sage-100 lg:flex"
-            >
-              <Store size={14} /> Back to shop
-            </Link>
-          </div>
-          <div className="hidden lg:block">{nav}</div>
-          <AnimatePresence>
-            {open ? (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden lg:hidden"
-              >
-                {nav}
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          <div className="mt-auto hidden border-t border-sage-100 px-4 py-4 lg:block">
-            <div className="flex items-center gap-3">
-              <Avatar name={user?.name} size="sm" />
-              <div className="min-w-0">
-                <p className="truncate text-[13px] font-medium">{user?.name}</p>
-                <p className="truncate text-[11px] text-ink/45">{user?.email}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-ink/50 hover:text-ink"
-              onClick={() => void signOut()}
-            >
-              <LogOut size={13} /> Sign out
-            </button>
-            {user?.role === "admin" ? (
-              <Link href="/admin" className="mt-2 flex items-center gap-1.5 text-[12px] text-gold-deep">
-                <LayoutDashboard size={13} /> Admin
-              </Link>
-            ) : null}
-          </div>
-        </aside>
-        <div className="min-w-0 px-4 py-5 md:px-8 md:py-8">
-          <div className="mb-4 flex items-center justify-between lg:hidden">
-            <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-sage-800">
-              <Store size={14} /> Shop
-            </Link>
-            <button type="button" className="text-[12px] text-ink/50" onClick={() => void signOut()}>
-              Sign out
-            </button>
-          </div>
-          {children}
+    <div className="min-h-dvh bg-[#fcfaf6] text-ink [overflow-wrap:anywhere]">
+      <header className="sticky top-0 z-30 border-b border-sage-100 bg-white">
+        <div className="mx-auto grid min-h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center px-4 sm:px-6 lg:min-h-20">
+          <Link href={back.href} className="inline-flex min-h-11 items-center gap-1.5 justify-self-start text-sm font-medium">
+            <ArrowLeft size={17} /> {back.label}
+          </Link>
+          <Logo />
+          {pathname === "/account/help" ? (
+            <Link href="/shop" className="inline-flex min-h-11 items-center gap-1.5 justify-self-end text-sm"><ShoppingBag size={17} /> Shop</Link>
+          ) : (
+            <Link href="/account/help" className="inline-flex min-h-11 items-center gap-1.5 justify-self-end text-sm"><CircleHelp size={17} /> Help</Link>
+          )}
         </div>
-      </div>
+      </header>
+      {loading || leaving ? (
+        <div className="mx-auto max-w-5xl px-5 py-8"><RowsSkeleton label="Loading account" /></div>
+      ) : !user ? (
+        <main className="mx-auto max-w-md px-5 py-16 text-center">
+          <h1 className="mb-5 text-3xl">Sign in to view your account</h1>
+          <Link href={"/?auth=login&next=" + encodeURIComponent(pathname)} className="underline underline-offset-4">Sign in</Link>
+        </main>
+      ) : (
+        <div className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+          <aside className="sticky top-24 hidden rounded-2xl border border-sage-100 bg-white p-3 lg:block">
+            <nav aria-label="Account" className="space-y-1">
+              {links.map(({ href, label, icon: Icon }) => {
+                const active = pathname === href || (order && href === "/account/orders")
+                return (
+                  <Link key={href} href={href} aria-current={active ? "page" : undefined}
+                    className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium hover:bg-ivory aria-[current=page]:bg-sage-800 aria-[current=page]:text-white">
+                    <Icon size={18} strokeWidth={1.7} />{label}
+                    {active && <ChevronRight size={15} className="ml-auto" />}
+                  </Link>
+                )
+              })}
+            </nav>
+            <div className="mt-3 border-t border-sage-100 pt-3">{actions}</div>
+          </aside>
+          <main className="min-w-0 space-y-4 sm:space-y-5">
+            {children}
+            {profile && <div className="border-t border-sage-100 pt-2 lg:hidden">{actions}</div>}
+          </main>
+        </div>
+      )}
     </div>
   )
 }

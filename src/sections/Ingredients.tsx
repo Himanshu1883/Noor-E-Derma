@@ -7,6 +7,8 @@ import { Bubbles } from "@/components/Bubbles"
 import { Molecule } from "@/components/Molecule"
 import { ingredients, type Ingredient } from "@/data/ingredients"
 import { cn } from "@/lib/cn"
+import { usePhoneViewport } from "@/hooks/useMedia"
+import { MobileScience } from "@/sections/MobileShowcase"
 
 const layout: Record<string, string> = {
   niacinamide: "md:col-span-2 md:row-span-2",
@@ -93,6 +95,8 @@ function IngredientCard({ item, open, onToggle, big }: { item: Ingredient; open:
 
 export function Ingredients() {
   const [open, setOpen] = useState<string | null>("niacinamide")
+  const phone = usePhoneViewport()
+  if (phone) return <MobileScience expanded />
 
   return (
     <section id="ingredients" className="relative overflow-hidden bg-ivory py-20 md:py-28">

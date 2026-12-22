@@ -3,41 +3,42 @@
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { useEffect, useState } from "react"
-import { formatDate } from "@/components/account/ui"
+import { AccountCard, AccountTitle, action, formatDate } from "@/components/account/ui"
+import { RowsSkeleton } from "@/components/Skeleton"
 import { OrderTracker, type TrackPayload } from "@/components/order/OrderTracker"
 import { api } from "@/lib/client"
 
 export default function OrderDetailPage() {
   const { id } = useParams<{ id: string }>()
-  const [track, setTrack] = useState<TrackPayload | null>(null)
+  return <OrderView key={id} id={id} />
+}
+
+function OrderView({ id }: { id: string }) {
+  const [track, setTrack] = useState<TrackPayload | null>()
   const [tab, setTab] = useState<"details" | "track">("track")
-  const [missing, setMissing] = useState(false)
 
   useEffect(() => {
-    api<{ track: TrackPayload }>(`/api/orders/${id}`)
-      .then((d) => setTrack(d.track))
-      .catch(() => setMissing(true))
+    let active = true
+    api<{ track: TrackPayload }>("/api/orders/" + encodeURIComponent(id))
+      .then(data => { if (active) setTrack(data.track) })
+      .catch(() => { if (active) setTrack(null) })
+    return () => { active = false }
   }, [id])
 
-  if (missing) {
-    return <p className="text-sm text-ink/50">Order not found.</p>
-  }
-
-  if (!track) {
-    return <p className="text-sm text-ink/50">Loading order…</p>
-  }
+  if (track === undefined) return <RowsSkeleton label="Loading order" />
+  if (!track) return (
+    <AccountCard>
+      <h1 className="text-2xl">We couldn’t load this order</h1>
+      <Link href="/account/orders" className={action}>Return to orders</Link>
+    </AccountCard>
+  )
 
   return (
-    <div>
-      <Link href="/account/orders" className="text-[12px] font-medium text-gold-deep">
-        ← All orders
-      </Link>
-      <p className="eyebrow mt-4">Order</p>
-      <h1 className="mt-2 text-4xl">#{track.orderNumber}</h1>
-      <p className="mt-2 text-sm text-ink/55">{formatDate(track.createdAt)}</p>
-      <div className="mt-6">
-        <OrderTracker track={track} tab={tab} onTab={setTab} />
-      </div>
-    </div>
+    <>
+      <AccountTitle title="Order details">
+        <span className="text-[13px] text-ink/70">Placed {formatDate(track.createdAt)}</span>
+      </AccountTitle>
+      <OrderTracker track={track} tab={tab} onTab={setTab} />
+    </>
   )
 }

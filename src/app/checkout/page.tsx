@@ -1,18 +1,17 @@
 "use client"
 
-import { Lock, ShoppingBag, ShieldCheck } from "lucide-react"
+import { ChevronDown, Lock, ShoppingBag, Tag, Truck } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { PageBusy, PrefillOverlay } from "@/components/Busy"
-import { QuantityStepper } from "@/components/QuantityStepper"
-import { RazorpaySecure } from "@/components/pay/PayMarks"
+import { CheckoutSkeleton } from "@/components/Skeleton"
+import { BagItems } from "@/components/BagItems"
 import { PaymentPanel } from "@/components/pay/PaymentPanel"
 import { useAuth } from "@/context/AuthContext"
 import { useCart, type CartLine } from "@/context/CartContext"
 import type { PublicAddress } from "@/lib/auth/types"
-import { bonusUnits, cartSignature, lineSummary, offerLabel } from "@/lib/offers"
+import { bonusUnits, cartSignature } from "@/lib/offers"
 import { api, bustApi } from "@/lib/client"
 import { formatINR } from "@/lib/format"
 
@@ -25,7 +24,6 @@ type Quote = {
     tax: number
     total: number
     couponCode: string
-    settings?: { shippingFee: number; freeShippingOver: number; taxPercent: number }
   }
   profile: { name: string; email: string; phone: string; addresses: PublicAddress[] }
   razorpayEnabled?: boolean
@@ -41,9 +39,8 @@ declare global {
   }
 }
 
-const field =
-  "mt-1.5 w-full rounded-xl bg-white px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-sage-100 placeholder:text-ink/35 focus:ring-gold/45 disabled:opacity-70"
-const label = "text-[12px] font-medium tracking-[0.04em] text-ink/70"
+const field = "mt-1.5 block min-h-11 w-full rounded-xl border border-sage-200 bg-white px-3 py-2 text-base font-normal text-ink outline-none placeholder:text-ink/50 focus:border-gold-deep focus:ring-2 focus:ring-gold/15 sm:text-sm"
+const label = "min-w-0 text-[13px] font-medium text-ink/85"
 
 type Ship = {
   name: string
@@ -67,15 +64,10 @@ const emptyShip: Ship = {
   pincode: "",
 }
 
-function cover(images?: { src: string; type?: string }[]) {
-  return images?.find((img) => img.type !== "video" && img.src) ?? images?.[0]
-}
-
 export default function CheckoutPage() {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const { lines: bag, ready, refresh } = useCart()
   const router = useRouter()
-  const [draft, setDraft] = useState<CartLine[] | null>(null)
   const [quote, setQuote] = useState<Quote | null>(null)
   const [pending, setPending] = useState(false)
   const [couponBusy, setCouponBusy] = useState(false)
@@ -83,32 +75,18 @@ export default function CheckoutPage() {
   const [method, setMethod] = useState<"razorpay" | "cod">("razorpay")
   const [ship, setShip] = useState<Ship>(emptyShip)
   const [prefilled, setPrefilled] = useState(false)
-  const lines = draft ?? bag
+  const lines = quote?.cart.lines ?? bag
   const [updating, setUpdating] = useState(false)
   const writing = useRef(false)
 
   useEffect(() => {
-    if (!ready) return
-    setDraft((current) => current ?? bag.map((line) => ({ ...line, product: { ...line.product } })))
-  }, [ready, bag])
-
-  useEffect(() => {
-    if (!ready) return
+    if (!ready || authLoading) return
     let cancelled = false
-    let reveal: number | undefined
-    const started = Date.now()
-    const finish = () => {
-      const wait = Math.max(0, 560 - (Date.now() - started))
-      reveal = window.setTimeout(() => {
-        if (!cancelled) setPrefilled(true)
-      }, wait)
-    }
     bustApi("/api/checkout")
     api<Quote>("/api/checkout")
       .then((data) => {
         if (cancelled) return
         setQuote(data)
-        setDraft(data.cart.lines)
         setCoupon((code) => code || data.totals.couponCode || "")
         if (data.razorpayEnabled === false && data.codEnabled !== false) setMethod("cod")
         else if (data.codEnabled === false && data.razorpayEnabled) setMethod("razorpay")
@@ -126,20 +104,12 @@ export default function CheckoutPage() {
       })
       .catch((e) => {
         if (cancelled) return
-        setShip({
-          ...emptyShip,
-          name: user?.name || "",
-          email: user?.email || "",
-          phone: user?.phone || "",
-        })
+        setQuote(null)
         toast.error(e instanceof Error ? e.message : "Could not load checkout")
       })
-      .finally(finish)
-    return () => {
-      cancelled = true
-      if (reveal) window.clearTimeout(reveal)
-    }
-  }, [ready, user?.id, user?.name, user?.email, user?.phone])
+      .finally(() => { if (!cancelled) setPrefilled(true) })
+    return () => { cancelled = true }
+  }, [ready, authLoading, user?.id, user?.name, user?.email, user?.phone])
 
   useEffect(() => {
     const s = document.createElement("script")
@@ -152,9 +122,7 @@ export default function CheckoutPage() {
   const empty = lines.length === 0
   const patchShip = (key: keyof Ship) => (e: { target: { value: string } }) =>
     setShip((current) => ({ ...current, [key]: e.target.value }))
-  const subtotal = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0)
-
-  const lineId = (line: CartLine) => line.product.slug || line.productId
+  const total = quote?.totals.total ?? 0
 
   const persistQty = async (id: string, quantity: number) => {
     if (writing.current || pending || couponBusy) return
@@ -162,8 +130,10 @@ export default function CheckoutPage() {
     setUpdating(true)
     try {
       await api("/api/cart", { method: "POST", body: JSON.stringify({ productId: id, quantity }) })
-      const updated = await api<Quote>("/api/checkout")
-      setDraft(updated.cart.lines)
+      const updated = await api<Quote>("/api/checkout").catch(err => {
+        setQuote(null)
+        throw err
+      })
       setQuote(updated)
       await refresh()
     } catch (err) {
@@ -173,19 +143,6 @@ export default function CheckoutPage() {
       setUpdating(false)
     }
   }
-
-  const discount = Math.min(quote?.totals.discount ?? 0, subtotal)
-  const afterDiscount = Math.max(0, subtotal - discount)
-  const settings = quote?.totals.settings
-  const shippingFee = empty
-    ? 0
-    : settings
-      ? afterDiscount >= settings.freeShippingOver
-        ? 0
-        : settings.shippingFee
-      : (quote?.totals.shippingFee ?? 0)
-  const tax = settings ? Math.round((afterDiscount * (settings.taxPercent ?? 0)) / 100) : (quote?.totals.tax ?? 0)
-  const total = afterDiscount + shippingFee + tax
 
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -290,14 +247,15 @@ export default function CheckoutPage() {
     }
   }
 
-  const applyCoupon = async () => {
-    if (!coupon.trim()) return
+  const applyCoupon = async (code: string) => {
+    if (writing.current || couponBusy || pending) return
     setCouponBusy(true)
     try {
       const data = await api<{ totals: Quote["totals"]; message: string }>("/api/coupons/apply", {
         method: "POST",
-        body: JSON.stringify({ code: coupon }),
+        body: JSON.stringify({ code }),
       })
+      setCoupon("")
       toast.success(data.message)
       setQuote((q) => (q ? { ...q, totals: data.totals } : q))
     } catch (err) {
@@ -307,248 +265,130 @@ export default function CheckoutPage() {
     }
   }
 
-  if (!ready) {
-    return (
-      <main className="dewy pt-28 pb-24">
-        <PageBusy label="Loading checkout" />
-      </main>
-    )
-  }
+  if (!ready || authLoading || !prefilled) return <CheckoutSkeleton />
 
-  if (empty) {
+  if (!quote || empty) {
     return (
-      <main className="dewy min-w-0 max-w-full overflow-x-clip pt-28 pb-24">
-        <div className="mx-auto max-w-lg px-5 text-center">
-          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-sage-50 text-ink/35">
-            <ShoppingBag size={22} />
-          </span>
-          <p className="eyebrow mt-8">Checkout</p>
-          <h1 className="mt-3 text-4xl md:text-5xl">Your bag is empty</h1>
-          <p className="mt-4 text-ink/70">There is nothing to pay. Add a ritual, or open an order you already placed.</p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href="/shop" className="inline-flex h-12 items-center rounded-full bg-ink px-6 text-[13px] text-white">
-              Continue shopping
-            </Link>
-            <Link href="/account/orders" className="inline-flex h-12 items-center rounded-full px-6 text-[13px] ring-1 ring-sage-200">
-              View my orders
-            </Link>
-          </div>
+      <main className="grid min-h-[70svh] place-items-center bg-[#fcfaf6] px-5 py-16 text-center md:pt-36">
+        <div>
+          <ShoppingBag size={35} strokeWidth={1.4} className="mx-auto mb-5 text-gold-deep" />
+          <h1 className="text-4xl">{quote ? "Your bag is empty" : "We couldn’t load checkout"}</h1>
+          {quote ? (
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-5 text-sm font-medium">
+              <Link href="/shop" className="rounded-xl bg-sage-800 px-6 py-4 text-white">Continue shopping</Link>
+              <Link href="/account/orders" className="underline underline-offset-4">View my orders</Link>
+            </div>
+          ) : (
+            <button type="button" onClick={() => window.location.reload()} className="mt-7 rounded-xl bg-sage-800 px-6 py-4 text-white">Try again</button>
+          )}
         </div>
       </main>
     )
   }
+
+  const { subtotal, discount, shippingFee, tax, couponCode } = quote.totals
+  const count = lines.reduce((sum, line) => sum + line.quantity + bonusUnits(line.product.offer, line.quantity), 0)
+  const busy = updating || pending || couponBusy
+  const minimum = quote.minOrderAmount ?? 0
+  const card = "min-w-0 rounded-2xl border border-sage-100 bg-white px-4 py-5 sm:px-6 sm:py-6"
 
   return (
-    <main className="dewy min-w-0 max-w-full overflow-x-clip pt-24 pb-28 md:pt-28">
-      <form onSubmit={onSubmit} className="mx-auto grid max-w-6xl gap-8 px-5 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-12 lg:px-8">
-        <div className="space-y-8">
-          <header>
-            <p className="eyebrow">Checkout</p>
-            <h1 className="mt-2 text-4xl md:text-5xl">Shipping</h1>
-          </header>
-
-          <div className="relative overflow-hidden rounded-[28px] bg-white/55 p-5 ring-1 ring-sage-100 md:p-6">
-            <PrefillOverlay
-              show={!prefilled}
-              title="Prefilling your details"
-              hint={
-                !quote
-                  ? "Checking your saved profile and address"
-                  : quote.profile.addresses.length
-                    ? "Using your saved profile and address"
-                    : "Adding your profile details"
-              }
-            />
-            <section>
-              <h2 className="text-lg text-ink/80">Contact</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <label className="block">
-                  <span className={label}>Full name</span>
-                  <input name="name" value={ship.name} onChange={patchShip("name")} autoComplete="name" required disabled={!prefilled} className={field} />
-                </label>
-                <label className="block">
-                  <span className={label}>Phone</span>
-                  <input name="phone" value={ship.phone} onChange={patchShip("phone")} autoComplete="tel" required disabled={!prefilled} className={field} />
-                </label>
-                <label className="block sm:col-span-2">
-                  <span className={label}>Email</span>
-                  <input name="email" type="email" value={ship.email} onChange={patchShip("email")} autoComplete="email" required disabled={!prefilled} className={field} />
-                </label>
+    <main className="min-h-svh bg-[#fcfaf6] pb-14 text-ink">
+      <div className="mx-auto max-w-6xl px-4 pt-5 md:px-8 md:pt-32">
+        <header className="mb-5 flex flex-wrap items-center justify-between gap-2 md:mb-7">
+          <h1 className="text-4xl md:text-5xl">Checkout</h1>
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink/70">
+            <Lock size={14} /> Secure checkout
+          </span>
+        </header>
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-7">
+          <aside className="min-w-0 lg:sticky lg:top-28 lg:col-start-2 lg:row-start-1">
+            <details open id="order-summary" className="group scroll-mt-28 rounded-2xl border border-sage-100 bg-white px-4 sm:px-6">
+              <summary className="flex min-h-16 cursor-pointer list-none flex-wrap items-center gap-2 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="font-display text-2xl">Order summary</span>
+                <span className="text-xs text-ink/65">{count} {count === 1 ? "item" : "items"}</span>
+                <span className="ml-auto text-sm font-semibold group-open:hidden">{formatINR(total)}</span>
+                <ChevronDown size={17} className="group-open:ml-auto group-open:rotate-180" />
+              </summary>
+              <div className="border-t border-sage-100 pb-5">
+                <BagItems lines={lines} busy={busy} onChange={(line, quantity) => persistQty(line.product.slug || line.productId, quantity)} />
+                {couponCode ? (
+                  <div className="flex items-center gap-2 rounded-xl bg-sage-50 px-3 text-sm text-sage-800">
+                    <Tag size={16} /> {couponCode} applied
+                    <button type="button" disabled={busy} className="ml-auto min-h-11 underline" onClick={() => applyCoupon("")}>Remove</button>
+                  </div>
+                ) : (
+                  <form className="flex gap-2" onSubmit={event => { event.preventDefault(); if (coupon.trim()) void applyCoupon(coupon) }}>
+                    <input aria-label="Coupon code" className={field + " !mt-0 min-w-0 flex-1"} placeholder="Coupon code" autoComplete="off"
+                      value={coupon} disabled={busy} onChange={e => setCoupon(e.target.value)} />
+                    <button type="submit" disabled={busy || !coupon.trim()} className="rounded-xl bg-sage-50 px-5 text-sm font-medium text-sage-800 disabled:text-ink/55">
+                      {couponBusy ? "Applying…" : "Apply"}
+                    </button>
+                  </form>
+                )}
+                <dl className="mt-5 space-y-2 text-sm tabular-nums">
+                  <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(subtotal)}</dd></div>
+                  {discount > 0 && <div className="flex justify-between text-sage-600"><dt>Discount</dt><dd>−{formatINR(discount)}</dd></div>}
+                  <div className="flex justify-between"><dt>Shipping</dt><dd>{shippingFee ? formatINR(shippingFee) : "Free"}</dd></div>
+                  {tax > 0 && <div className="flex justify-between"><dt>Tax</dt><dd>{formatINR(tax)}</dd></div>}
+                  <div aria-live="polite" className="mt-4 flex justify-between border-t border-sage-100 pt-4 text-lg font-semibold">
+                    <dt>Total</dt><dd>{updating ? "Updating…" : formatINR(total)}</dd>
+                  </div>
+                </dl>
+                {quote.estimatedDelivery && <p className="mt-3 flex items-center gap-2 text-xs text-ink/70"><Truck size={16} /> {quote.estimatedDelivery}</p>}
               </div>
-            </section>
-
-            <section className="mt-8">
-              <h2 className="text-lg text-ink/80">Address</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <label className="block sm:col-span-2">
-                  <span className={label}>Address line 1</span>
-                  <input name="line1" value={ship.line1} onChange={patchShip("line1")} autoComplete="address-line1" required disabled={!prefilled} className={field} />
-                </label>
-                <label className="block sm:col-span-2">
-                  <span className={label}>Address line 2</span>
-                  <input name="line2" value={ship.line2} onChange={patchShip("line2")} autoComplete="address-line2" disabled={!prefilled} className={field} />
-                </label>
-                <label className="block">
-                  <span className={label}>City</span>
-                  <input name="city" value={ship.city} onChange={patchShip("city")} autoComplete="address-level2" required disabled={!prefilled} className={field} />
-                </label>
-                <label className="block">
-                  <span className={label}>State</span>
-                  <input name="state" value={ship.state} onChange={patchShip("state")} autoComplete="address-level1" required disabled={!prefilled} className={field} />
-                </label>
-                <label className="block sm:col-span-2 sm:max-w-[12rem]">
-                  <span className={label}>PIN code</span>
-                  <input name="pincode" value={ship.pincode} onChange={patchShip("pincode")} autoComplete="postal-code" required disabled={!prefilled} className={field} />
-                </label>
-              </div>
-            </section>
-          </div>
-
-          <div className="max-w-xl space-y-3">
-            <PaymentPanel
-              method={method}
-              onMethod={setMethod}
-              total={total}
-              pending={pending}
-              disabled={!quote || updating || couponBusy || !prefilled || empty || quote?.paymentsEnabled === false}
-              onlineEnabled={quote?.razorpayEnabled !== false && quote?.paymentsEnabled !== false}
-              codEnabled={quote?.codEnabled !== false && quote?.paymentsEnabled !== false}
-            />
-            <LegalNote method={method} />
-          </div>
-        </div>
-
-        <aside className="lg:sticky lg:top-28">
-          <div className="rounded-3xl bg-white p-5 ring-1 ring-sage-100 md:p-6">
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-xl">Order summary</h2>
-              <span className="text-[12px] text-ink/45">{lines.reduce((s, l) => s + l.quantity + bonusUnits(l.product.offer, l.quantity), 0)} items</span>
-            </div>
-
-            {empty ? (
-              <div className="mt-8 flex flex-col items-center py-8 text-center">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-sage-50 text-ink/35">
-                  <ShoppingBag size={18} />
-                </span>
-                <p className="mt-3 text-sm text-ink/60">Your bag is empty</p>
-                <Link href="/shop" className="mt-3 text-[13px] text-gold-deep underline-offset-4 hover:underline">
-                  Continue shopping
-                </Link>
-              </div>
-            ) : (
-              <ul className="mt-5 divide-y divide-sage-50">
-                {lines.map((line) => {
-                  const img = cover(line.product.images)
-                  const key = lineId(line)
-                  return (
-                    <li key={key} className="flex gap-3 py-4 first:pt-0">
-                      <span className="relative h-[4.5rem] w-14 shrink-0 overflow-hidden rounded-xl bg-peach">
-                        {img?.src ? <img src={img.src} alt="" className="h-full w-full object-cover" /> : null}
-                        <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1 text-[10px] text-white">
-                          {line.quantity}
-                        </span>
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium leading-tight">{line.product.name}</p>
-                        {line.product.offer && (
-                          <p className="mt-1 text-xs font-semibold text-sage-800">
-                            {offerLabel(line.product.offer)}<br />{lineSummary(line.product.offer, line.quantity)}
-                          </p>
-                        )}
-                        {line.product.netWeight ? <p className="mt-0.5 text-[12px] text-ink/45">{line.product.netWeight}</p> : null}
-                        <div inert={updating || pending || couponBusy} className="mt-2 flex items-center justify-between gap-2">
-                          <QuantityStepper max={20} value={line.quantity} onChange={(q) => void persistQty(key, q)} />
-                          <button type="button" className="text-[11px] text-ink/40 hover:text-ink" onClick={() => void persistQty(key, 0)}>
-                            Remove
-                          </button>
-                        </div>
-                      </div>
-                      <p className="shrink-0 text-sm font-medium">{formatINR(line.product.price * line.quantity)}</p>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-
-            <div className="mt-2 flex gap-2">
-              <input
-                value={coupon}
-                onChange={(e) => setCoupon(e.target.value.toUpperCase())}
-                placeholder="Coupon code"
-                className="h-10 flex-1 rounded-full bg-ivory px-4 text-sm outline-none ring-1 ring-sage-100"
-              />
-              <button
-                type="button"
-                disabled={updating || couponBusy || !coupon.trim()}
-                onClick={() => void applyCoupon()}
-                className="h-10 rounded-full px-4 text-[12px] font-medium ring-1 ring-sage-200 disabled:opacity-40"
-              >
-                {couponBusy ? "…" : "Apply"}
-              </button>
-            </div>
-
-            <dl className="mt-5 space-y-2 border-t border-sage-50 pt-4 text-sm">
-              <div className="flex justify-between text-ink/60">
-                <dt>Subtotal</dt>
-                <dd>{formatINR(subtotal)}</dd>
-              </div>
-              {discount > 0 ? (
-                <div className="flex justify-between text-sage-700">
-                  <dt>Discount</dt>
-                  <dd>−{formatINR(discount)}</dd>
+            </details>
+          </aside>
+          <form onSubmit={onSubmit} className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
+            <div className={card}>
+              <section>
+                <h2 className="text-2xl">Contact details</h2>
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <label className={label}>Full name
+                    <input name="name" value={ship.name} onChange={patchShip("name")} autoComplete="name" minLength={2} maxLength={80} required className={field} />
+                  </label>
+                  <label className={label}>Phone number
+                    <input name="phone" type="tel" value={ship.phone} onChange={patchShip("phone")} autoComplete="tel" minLength={8} maxLength={20} required className={field} />
+                  </label>
+                  <label className={label + " sm:col-span-2"}>Email address
+                    <input name="email" type="email" value={ship.email} onChange={patchShip("email")} autoComplete="email" required className={field} />
+                  </label>
                 </div>
-              ) : null}
-              <div className="flex justify-between text-ink/60">
-                <dt>Shipping</dt>
-                <dd>{shippingFee === 0 ? "Free" : formatINR(shippingFee)}</dd>
-              </div>
-              {tax > 0 && <div className="flex justify-between text-ink/60"><dt>Tax</dt><dd>{formatINR(tax)}</dd></div>}
-              {quote?.estimatedDelivery ? (
-                <p className="text-[12px] text-ink/45">{quote.estimatedDelivery}</p>
-              ) : null}
-              <div className="flex justify-between border-t border-sage-50 pt-3 text-base font-medium">
-                <dt>Total</dt>
-                <dd>{formatINR(total)}</dd>
-              </div>
-            </dl>
-
-          </div>
-        </aside>
-      </form>
+              </section>
+              <section className="mt-6 border-t border-sage-100 pt-5">
+                <h2 className="text-2xl">Delivery address</h2>
+                <div className="mt-4 grid grid-cols-2 gap-4">
+                  <label className={label + " col-span-2"}>House number, building and street
+                    <input name="line1" value={ship.line1} onChange={patchShip("line1")} autoComplete="address-line1" minLength={4} maxLength={120} required className={field} />
+                  </label>
+                  <label className={label + " col-span-2"}>Area or landmark <span className="font-normal text-ink/60">(optional)</span>
+                    <input name="line2" value={ship.line2} onChange={patchShip("line2")} autoComplete="address-line2" maxLength={120} className={field} />
+                  </label>
+                  <label className={label}>City
+                    <input name="city" value={ship.city} onChange={patchShip("city")} autoComplete="address-level2" minLength={2} maxLength={60} required className={field} />
+                  </label>
+                  <label className={label}>PIN code
+                    <input name="pincode" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} title="Enter a 6-digit PIN code" value={ship.pincode} onChange={patchShip("pincode")} autoComplete="postal-code" required className={field} />
+                  </label>
+                  <label className={label + " col-span-2"}>State
+                    <input name="state" value={ship.state} onChange={patchShip("state")} autoComplete="address-level1" minLength={2} maxLength={60} required className={field} />
+                  </label>
+                </div>
+              </section>
+            </div>
+            {minimum > total && <p role="status" className="text-sm">Minimum order is {formatINR(minimum)}. <Link href="/shop" className="underline">Continue shopping</Link></p>}
+            <PaymentPanel method={method} onMethod={setMethod} total={total} pending={pending}
+              disabled={busy || minimum > total}
+              onlineEnabled={!!quote.razorpayEnabled && quote.paymentsEnabled !== false}
+              codEnabled={quote.codEnabled !== false && quote.paymentsEnabled !== false} />
+            <p className="px-1 text-xs leading-relaxed text-ink/70">
+              By placing your order, you agree to our <Link href="/policies/terms" className="underline">terms</Link>,{" "}
+              <Link href="/policies/shipping" className="underline">shipping policy</Link> and{" "}
+              <Link href="/policies/refund" className="underline">refund policy</Link>.
+            </p>
+          </form>
+        </div>
+      </div>
     </main>
-  )
-}
-
-function LegalNote({ method }: { method: "cod" | "razorpay" }) {
-  return (
-    <div className="space-y-2 text-[11px] leading-relaxed text-ink/45">
-      <p>
-        By placing this order you agree to our{" "}
-        <Link href="/policies/terms" className="underline underline-offset-2 hover:text-ink">
-          Terms
-        </Link>
-        ,{" "}
-        <Link href="/policies/shipping" className="underline underline-offset-2 hover:text-ink">
-          Shipping
-        </Link>{" "}
-        and{" "}
-        <Link href="/policies/refund" className="underline underline-offset-2 hover:text-ink">
-          Refund policy
-        </Link>
-        . We will email order confirmation and tracking after the order is placed.
-      </p>
-      {method === "razorpay" ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <RazorpaySecure />
-          <span>
-            Payments are processed by Razorpay, an RBI-authorised payment aggregator. Card and UPI details never touch NOOR E DERMA servers.
-          </span>
-        </p>
-      ) : (
-        <p className="inline-flex items-center gap-1.5">
-          <Lock size={11} /> <ShieldCheck size={11} /> Pay cash to the courier. Keep the exact amount ready.
-        </p>
-      )}
-    </div>
   )
 }

@@ -24,7 +24,7 @@ function Col({ title, links }: { title: string; links: readonly { label: string;
   )
 }
 
-export function Footer() {
+export function Footer({ compact = false }: { compact?: boolean }) {
   const store = useStoreSettings()
   const [note, setNote] = useState("")
   const socials = [
@@ -46,9 +46,9 @@ export function Footer() {
   }
 
   return (
-    <footer className="min-w-0 max-w-full overflow-x-clip bg-sage-800 text-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-6 pt-16 pb-10 md:grid-cols-12 md:px-8">
-        <div className="md:col-span-4">
+    <footer id="store-footer" className="min-w-0 max-w-full overflow-x-clip bg-sage-800 text-white">
+      <div className={compact ? "mx-auto grid grid-cols-2 gap-x-4 gap-y-7 px-4 py-9" : "mx-auto grid max-w-7xl gap-10 px-6 pt-16 pb-10 md:grid-cols-12 md:px-8"}>
+        <div className={compact ? "col-span-2" : "md:col-span-4"}>
           <div className="inline-flex rounded-3xl bg-ivory px-5 py-3">
             <img src={ASSETS.logo} alt={store.storeName} className="h-14 w-auto" />
           </div>
@@ -73,7 +73,7 @@ export function Footer() {
         <div className="md:col-span-2">
           <Col title="Company" links={FOOTER_COMPANY} />
         </div>
-        <div className="md:col-span-4">
+        <div className={compact ? "col-span-2" : "md:col-span-4"}>
           <Col title="Support" links={FOOTER_SUPPORT} />
           <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-white/55">
             {FOOTER_POLICIES.map((l) => (

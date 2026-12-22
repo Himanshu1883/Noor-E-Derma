@@ -1,6 +1,7 @@
 import { Readable } from "node:stream"
 import { NextResponse } from "next/server"
 import { getFile } from "@/lib/gridfs"
+import { MEDIA } from "@/data/media-map"
 
 function parseRange(header: string | null, size: number) {
   if (!header || !header.startsWith("bytes=")) return null
@@ -20,6 +21,11 @@ async function bufferStream(stream: NodeJS.ReadableStream) {
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params
   const found = await getFile(id)
+  if (!found && process.env.NODE_ENV === "development") {
+    // Local seed data references the live GridFS IDs without copying their files.
+    const asset = Object.keys(MEDIA).find(path => MEDIA[path] === "/api/media/" + id)
+    if (asset) return NextResponse.redirect(new URL(asset, request.url))
+  }
   if (!found) return NextResponse.json({ error: "Not found" }, { status: 404 })
   const size = found.file.length
   const contentType = (found.file.metadata?.contentType as string | undefined) || "application/octet-stream"

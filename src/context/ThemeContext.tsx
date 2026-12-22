@@ -22,7 +22,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* private mode */
     }
-    refreshMotionLayout({ clearHero: true })
+    if (window.location.pathname !== "/") refreshMotionLayout()
   }, [theme])
 
   return <ThemeContext.Provider value={{ theme, setTheme: () => {} }}>{children}</ThemeContext.Provider>

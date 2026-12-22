@@ -4,7 +4,7 @@ import { X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
-import { InlineBusy } from "@/components/Busy"
+import { RowsSkeleton } from "@/components/Skeleton"
 import { ProductForm, type AdminProduct } from "@/components/admin/ProductForm"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/client"
@@ -128,7 +128,7 @@ export function StorefrontProductEditModal({
                 </button>
               </div>
             ) : (
-              <InlineBusy label="Loading product" />
+              <RowsSkeleton label="Loading product" />
             )}
           </div>
         )}

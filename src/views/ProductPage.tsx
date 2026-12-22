@@ -8,11 +8,13 @@ import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Suspense, useEffect, useMemo, useRef, useState } from "react"
+import { ProductSkeleton } from "@/components/Skeleton"
 import { Accordion } from "@/components/Accordion"
 import { Bubbles } from "@/components/Bubbles"
 import { GoldButton } from "@/components/GoldButton"
 import { Molecule, type MoleculeKind } from "@/components/Molecule"
 import { ProductCard } from "@/components/ProductCard"
+import { playProductVideo, ProductVideo } from "@/components/ProductVideo"
 import { QuantityStepper } from "@/components/QuantityStepper"
 import { Reviews } from "@/sections/Reviews"
 import { StarRating } from "@/components/StarRating"
@@ -24,7 +26,8 @@ import { useCart } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
 import { getCatalog, getDetailProduct, type Benefit, type Product } from "@/data/products"
 import { getLenis } from "@/hooks/useLenis"
-import { useShouldRender3D } from "@/hooks/useMedia"
+import { usePhoneViewport, useShouldRender3D } from "@/hooks/useMedia"
+import { MobileProductPage } from "@/views/MobileProductPage"
 import { api } from "@/lib/client"
 import { cn } from "@/lib/cn"
 import { formatINR, savePercent } from "@/lib/format"
@@ -62,9 +65,24 @@ function SectionTitle({ eyebrow, title, accent }: { eyebrow: string; title: stri
 }
 
 export function ProductPage({ slug }: { slug: string }) {
+  const phone = usePhoneViewport()
+  const [live, setLive] = useState<(Product & { stock: number }) | null>()
+  useEffect(() => {
+    let cancelled = false
+    void api<{ product: Product & { stock: number } }>(`/api/products/${encodeURIComponent(slug)}`)
+      .then(({ product }) => { if (!cancelled) setLive(product) })
+      .catch(() => { if (!cancelled) setLive(null) })
+    return () => { cancelled = true }
+  }, [slug])
+  const current = live && live.slug !== slug ? undefined : live
+  if (current === undefined) return <ProductSkeleton />
+  if (phone) return <MobileProductPage key={slug} product={current} />
+  return <DesktopProductPage key={slug} slug={slug} live={current} />
+}
+
+function DesktopProductPage({ slug, live }: { slug: string; live?: Product | null }) {
   const fallback = getDetailProduct(slug)
-  const [live, setLive] = useState<Product | null>(null)
-  const product = live ?? fallback
+  const product = useMemo(() => live ? { ...fallback, ...live } : fallback, [live, fallback])
   const { add } = useCart()
   const { setCartOpen, openAuth } = useUI()
   const { user } = useAuth()
@@ -81,38 +99,12 @@ export function ProductPage({ slug }: { slug: string }) {
   const videoRef = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
-    let cancelled = false
-    void api<{ product: Product }>(`/api/products/${encodeURIComponent(slug)}`)
-      .then((data) => {
-        if (!cancelled && data.product) setLive({ ...fallback, ...data.product } as Product)
-      })
-      .catch(() => {
-        if (!cancelled) setLive(null)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [slug, fallback])
-
-  useEffect(() => {
     getLenis()?.scrollTo(0, { immediate: true })
     window.scrollTo(0, 0)
     setActive(0)
     setViewer(false)
     setQty(1)
   }, [slug])
-
-  useEffect(() => {
-    const src = product?.images.find((img) => img.type === "video")?.src
-    if (!src) return
-    const link = document.createElement("link")
-    link.rel = "preload"
-    link.as = "video"
-    link.href = src
-    link.type = "video/mp4"
-    document.head.appendChild(link)
-    return () => link.remove()
-  }, [product])
 
   useEffect(() => {
     const el = buyRef.current
@@ -136,21 +128,6 @@ export function ProductPage({ slug }: { slug: string }) {
     return () => ctx.revert()
   }, [slug])
 
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video) return
-    const current = product?.images[active]
-    if (current?.type === "video" && !viewer) {
-      const play = () => {
-        void video.play().catch(() => {})
-      }
-      if (video.readyState >= 2) play()
-      else video.addEventListener("canplay", play, { once: true })
-      return () => video.removeEventListener("canplay", play)
-    }
-    video.pause()
-  }, [active, viewer, slug, product])
-
   const related = useMemo(() => getCatalog().filter((p) => p.id !== product?.id), [product])
 
   if (!product) {
@@ -172,7 +149,6 @@ export function ProductPage({ slug }: { slug: string }) {
   const gallery = product.images
   const image = gallery[active]
   const isVideo = image?.type === "video"
-  const videoSlide = gallery.find((img) => img.type === "video")
   const addToCart = () => {
     void add(product, qty)
     setCartOpen(true)
@@ -216,21 +192,6 @@ export function ProductPage({ slug }: { slug: string }) {
                 setZoom({ on: true, x: x * 100, y: ((e.clientY - r.top) / r.height) * 100 })
               }}
             >
-              {videoSlide ? (
-                <video
-                  ref={videoRef}
-                  src={videoSlide.src}
-                  poster={videoSlide.poster}
-                  controls
-                  playsInline
-                  preload="auto"
-                  className={cn(
-                    "h-full w-full object-cover",
-                    isVideo && !viewer ? "relative z-10" : "pointer-events-none absolute inset-0 z-0 opacity-0",
-                  )}
-                  aria-label={videoSlide.alt}
-                />
-              ) : null}
               {viewer && enable3d ? (
                 <Suspense fallback={null}>
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,#fff,var(--t-50)_70%)]">
@@ -238,7 +199,9 @@ export function ProductPage({ slug }: { slug: string }) {
                   </div>
                   <span className="glass absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-xs">Move your cursor to rotate</span>
                 </Suspense>
-              ) : isVideo ? null : (
+              ) : isVideo ? (
+                <ProductVideo media={image} videoRef={videoRef} />
+              ) : (
                 <motion.img
                   key={active}
                   initial={{ opacity: 0 }}
@@ -263,9 +226,10 @@ export function ProductPage({ slug }: { slug: string }) {
             <div className="mt-3 flex min-w-0 max-w-full gap-3 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {gallery.map((img, i) => (
                 <button
-                  key={img.alt}
+                  key={i}
                   type="button"
                   onClick={() => {
+                    if (active === i) playProductVideo(videoRef.current)
                     setViewer(false)
                     setActive(i)
                   }}
@@ -274,10 +238,11 @@ export function ProductPage({ slug }: { slug: string }) {
                     active === i && !viewer ? "ring-gold" : "ring-transparent opacity-70 hover:opacity-100",
                   )}
                   aria-label={img.alt}
+                  aria-pressed={active === i && !viewer}
                 >
                   {img.type === "video" ? (
                     <>
-                      <img src={img.poster ?? img.src} alt="" className="h-full w-full object-cover" />
+                      {img.poster && <img src={img.poster} alt="" className="h-full w-full object-cover" />}
                       <span className="absolute inset-0 flex items-center justify-center bg-ink/35">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full gold-fill text-white">
                           <Play size={14} fill="currentColor" />

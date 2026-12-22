@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { useEffect, useRef } from "react"
-import { InlineBusy } from "@/components/Busy"
+import { RowsSkeleton } from "@/components/Skeleton"
 import { useAuth } from "@/context/AuthContext"
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
@@ -34,8 +34,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
 
   if (loading || !user || user.role !== "admin") {
     return (
-      <div className="grid min-h-svh place-items-center bg-[#fbf6ea]">
-        <InlineBusy label="Loading admin" />
+      <div className="mx-auto min-h-svh max-w-5xl px-6 py-12">
+        <RowsSkeleton label="Loading admin" />
       </div>
     )
   }

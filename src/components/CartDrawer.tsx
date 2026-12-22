@@ -1,107 +1,78 @@
 "use client"
 
-import { lineSummary, offerLabel } from "@/lib/offers"
-
-import { AnimatePresence, motion } from "framer-motion"
-import { ShoppingBag, X } from "lucide-react"
-import { InlineBusy } from "@/components/Busy"
-import { GoldButton } from "@/components/GoldButton"
-import { QuantityStepper } from "@/components/QuantityStepper"
-import { useCart } from "@/context/CartContext"
+import { ArrowRight, LockKeyhole, ShoppingBag, X } from "lucide-react"
+import Link from "next/link"
+import { useState } from "react"
+import { BagItems } from "@/components/BagItems"
+import { RowsSkeleton } from "@/components/Skeleton"
+import { useAuth } from "@/context/AuthContext"
+import { useCart, type CartLine } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
+import { useDrawer } from "@/hooks/useDrawer"
 import { formatINR } from "@/lib/format"
 
 export function CartDrawer() {
-  const { cartOpen, setCartOpen } = useUI()
-  const { lines, subtotal, setQuantity, remove, ready } = useCart()
+  const { cartOpen, setCartOpen, openAuth } = useUI()
+  const { user, loading } = useAuth()
+  const { lines, subtotal, count, setQuantity, ready } = useCart()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const ref = useDrawer(cartOpen)
+  const close = () => {
+    setError(undefined)
+    setCartOpen(false)
+  }
+  const action = "flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-sage-800 px-5 text-[15px] font-medium text-white disabled:opacity-60"
+
+  async function change(line: CartLine, quantity: number) {
+    if (busy) return
+    setBusy(true)
+    setError(undefined)
+    const key = line.productId || line.product.slug
+    try {
+      const message = await setQuantity(key, quantity)
+      if (ref.current?.open) setError(message)
+    } finally { setBusy(false) }
+  }
 
   return (
-    <AnimatePresence>
-      {cartOpen ? (
-        <motion.div
-          key="cart-drawer"
-          className="fixed inset-0 z-[86]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <button
-            type="button"
-            aria-label="Close cart"
-            className="absolute inset-0 bg-sage-800/25 backdrop-blur-[2px]"
-            onClick={() => setCartOpen(false)}
-          />
-          <motion.aside
-            initial={{ x: "105%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "105%" }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="absolute top-3 right-3 bottom-3 flex w-[calc(100%-1.5rem)] max-w-md flex-col overflow-hidden rounded-[28px] bg-ivory shadow-2xl"
-          >
-            <div className="flex items-center justify-between px-6 py-5">
-              <h2 className="text-2xl">Your bag</h2>
-              <button
-                type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-sage-50"
-                onClick={() => setCartOpen(false)}
-                aria-label="Close"
-              >
-                <X size={16} />
-              </button>
+    <dialog ref={ref} data-lenis-prevent aria-labelledby="bag-title" onCancel={close}
+      onClick={event => { if (event.target === event.currentTarget) close() }}
+      className="bag-drawer fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip bg-transparent text-ink backdrop:bg-ink/40">
+      {cartOpen && <div className="absolute inset-y-0 right-0 flex w-[min(96vw,440px)] flex-col bg-white pt-[env(safe-area-inset-top)] shadow-xl">
+        <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-sage-100 px-4 sm:px-6">
+          <ShoppingBag size={21} strokeWidth={1.6} />
+          <h2 id="bag-title" className="text-2xl">Your bag</h2>
+          {ready && <span className="rounded-full bg-sage-50 px-2.5 py-1 text-xs font-medium">{count} {count === 1 ? "item" : "items"}</span>}
+          <button className="ml-auto grid size-11 place-items-center rounded-full hover:bg-sage-50" aria-label="Close cart" onClick={close}><X size={21} /></button>
+        </header>
+        <div data-scroll-area className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-6">
+          {!ready || (busy && !lines.length) ? <RowsSkeleton label="Updating bag" count={1} /> : lines.length ? (
+            <BagItems lines={lines} busy={busy} onChange={change} />
+          ) : (
+            <div className="mx-auto flex min-h-full max-w-64 flex-col items-center justify-center gap-5 py-6 text-center">
+              <span className="grid size-20 place-items-center rounded-full bg-ivory text-gold-deep"><ShoppingBag size={34} strokeWidth={1.4} /></span>
+              <p className="font-display text-3xl">Your bag is empty</p>
+              <Link href="/shop" className={action} onClick={close}>Shop skincare <ArrowRight size={17} /></Link>
             </div>
-            <div className="relative flex-1 overflow-auto px-6">
-              {!ready ? (
-                <div className="grid h-full place-items-center">
-                  <InlineBusy label="Loading bag" />
-                </div>
-              ) : lines.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-sage-50 text-sage-600">
-                    <ShoppingBag />
-                  </span>
-                  <p className="mt-4 font-display text-xl">Your bag is empty</p>
-                  <p className="mt-1 text-sm text-ink/60">Add a ritual to get glowing.</p>
-                </div>
-              ) : (
-                <ul className="space-y-3">
-                  {lines.map((line) => {
-                    const key = line.productId || line.product.slug
-                    return (
-                      <li key={key} className="flex gap-4 rounded-3xl bg-white p-3">
-                        <img src={line.product.images[0]?.src} alt="" className="h-24 w-20 rounded-2xl object-cover" />
-                        <div className="flex-1">
-                          <p className="font-pcard !text-lg leading-tight">{line.product.name}</p>
-                          <p className="mt-1 text-sm font-medium">{formatINR(line.product.price * line.quantity)}</p>
-                          {line.product.offer && <p className="mt-1 text-xs font-medium text-sage-800">{offerLabel(line.product.offer)}<br />{lineSummary(line.product.offer, line.quantity)}</p>}
-                          <div className="mt-2 flex items-center justify-between">
-                            <QuantityStepper max={20} value={line.quantity} onChange={(q) => setQuantity(key, q)} />
-                            <button
-                              type="button"
-                              className="text-xs text-ink/50 underline-offset-2 hover:underline"
-                              onClick={() => void remove(key)}
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </div>
-            <div className="m-3 rounded-3xl bg-sage-50 p-5">
-              <div className="mb-4 flex justify-between text-[15px]">
-                <span>Subtotal</span>
-                <span className="font-semibold">{formatINR(subtotal)}</span>
-              </div>
-              <GoldButton className="w-full" to="/checkout" onClick={() => setCartOpen(false)}>
-                Checkout
-              </GoldButton>
-            </div>
-          </motion.aside>
-        </motion.div>
-      ) : null}
-    </AnimatePresence>
+          )}
+        </div>
+        {ready && lines.length > 0 && <footer className="shrink-0 border-t border-sage-100 bg-[#fdf9f3] px-4 pt-4 pb-[max(.5rem,env(safe-area-inset-bottom))] sm:px-6">
+          {error && <p role="alert" className="mb-3 text-sm text-red-800">{error}</p>}
+          <div className="flex items-center justify-between text-lg font-semibold" aria-live="polite">
+            <span>Subtotal</span><span>{formatINR(subtotal)}</span>
+          </div>
+          <p className="mt-1 mb-4 text-xs text-ink/70">Shipping and coupons are calculated at checkout.</p>
+          {user && !busy ? (
+            <Link href="/checkout" onClick={close} className={action}><LockKeyhole size={16} /> Checkout <ArrowRight size={17} /></Link>
+          ) : (
+            <button type="button" disabled={busy || loading} onClick={() => { close(); openAuth("login", { next: "/checkout" }) }} className={action}>
+              <LockKeyhole size={16} /> {busy ? "Updating bag…" : loading ? "Checkout" : "Sign in to checkout"} <ArrowRight size={17} />
+            </button>
+          )}
+          <button className="min-h-11 w-full text-sm font-medium" onClick={close}>Continue shopping</button>
+        </footer>}
+      </div>}
+    </dialog>
   )
 }

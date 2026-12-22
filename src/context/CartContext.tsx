@@ -18,8 +18,8 @@ type CartContextValue = {
   subtotal: number
   ready: boolean
   add: (product: Product, quantity?: number) => Promise<boolean>
-  remove: (id: string) => Promise<void>
-  setQuantity: (id: string, quantity: number) => Promise<void>
+  remove: (id: string) => Promise<string | undefined>
+  setQuantity: (id: string, quantity: number) => Promise<string | undefined>
   clear: () => Promise<void>
   refresh: () => Promise<void>
 }
@@ -130,14 +130,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const gen = ++genRef.current
       linesRef.current = next
       setLines(next)
-      toast.success("Removed from bag")
       try {
         await persist(key, 0, gen)
       } catch (err) {
         if (genRef.current !== gen) return
         linesRef.current = prev
         setLines(prev)
-        toast.error(err instanceof Error ? err.message : "Could not remove item")
+        return err instanceof Error ? err.message : "Could not remove item"
       }
     },
     [persist],
@@ -145,10 +144,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const setQuantity = useCallback(
     async (id: string, quantity: number) => {
-      if (quantity <= 0) {
-        await remove(id)
-        return
-      }
+      if (quantity <= 0) return remove(id)
       const prev = linesRef.current
       const line = prev.find((item) => matches(item, id))
       const key = line?.product.slug ?? line?.productId ?? id
@@ -160,9 +156,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         await persist(key, quantity, gen)
       } catch (err) {
         if (genRef.current !== gen) return
-        toast.error(err instanceof Error ? err.message : "Could not update quantity")
         linesRef.current = prev
         setLines(prev)
+        return err instanceof Error ? err.message : "Could not update quantity"
       }
     },
     [persist, remove],

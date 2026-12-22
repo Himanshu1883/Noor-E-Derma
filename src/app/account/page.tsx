@@ -1,54 +1,40 @@
 "use client"
 
-import { CheckCircle2, Heart, Lock, Mail, MapPin, Pencil, Plus, Shield, UserRound } from "lucide-react"
+import { ChevronRight, Heart, Headphones, Mail, MapPin, Pencil, Phone, ShieldCheck, ShoppingBag } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState, type FormEvent } from "react"
+import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { AccountCard, Avatar, StatusChip, fieldClass, formatDate, thumbSrc } from "@/components/account/ui"
-import { InlineBusy } from "@/components/Busy"
-import { GoldButton } from "@/components/GoldButton"
-import { PasswordField } from "@/components/PasswordField"
+import { OrderList } from "@/components/account/OrderList"
+import { AccountCard, AddressText, SectionHeading, Verification, action, fieldClass, initials, labelClass, primary, secondary, thumbSrc } from "@/components/account/ui"
+import { RowsSkeleton } from "@/components/Skeleton"
 import { useAuth } from "@/context/AuthContext"
 import { useWishlist } from "@/context/WishlistContext"
+import type { PublicUser } from "@/lib/auth/types"
 import { api } from "@/lib/client"
 import { formatINR } from "@/lib/format"
 
-type Order = {
-  _id: string
-  orderNumber: string
-  status: string
-  total: number
-  createdAt: string
-  lines?: { name?: string; image?: string; quantity?: number }[]
-}
+const shortcuts = [
+  { label: "Orders", href: "/account/orders", icon: ShoppingBag },
+  { label: "Wishlist", href: "/account/wishlist", icon: Heart },
+  { label: "Addresses", href: "/account/addresses", icon: MapPin },
+]
 
-export default function AccountPage() {
-  const { user, refresh } = useAuth()
+function Profile({ user }: { user: PublicUser }) {
+  const { applyUser } = useAuth()
   const [editing, setEditing] = useState(false)
   const [pending, setPending] = useState(false)
-  const [pwOpen, setPwOpen] = useState(false)
-  const [twoFa, setTwoFa] = useState(false)
-  const [orders, setOrders] = useState<Order[] | null>(null)
-  const { products: wishlist, ready: wishlistReady } = useWishlist()
 
-  useEffect(() => {
-    api<{ orders: Order[] }>("/api/orders")
-      .then((d) => setOrders(d.orders))
-      .catch(() => setOrders([]))
-  }, [])
-
-  if (!user) return null
-
-  const save = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pending) return
+    const form = new FormData(event.currentTarget)
     setPending(true)
     try {
-      await api("/api/account/profile", {
+      const result = await api<{ user: PublicUser }>("/api/account/profile", {
         method: "PATCH",
         body: JSON.stringify({ name: form.get("name"), phone: form.get("phone") }),
       })
-      await refresh()
+      applyUser(result.user)
       setEditing(false)
       toast.success("Profile updated")
     } catch (err) {
@@ -58,288 +44,103 @@ export default function AccountPage() {
     }
   }
 
-  const changePassword = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    try {
-      const data = await api<{ message: string }>("/api/account/password", {
-        method: "POST",
-        body: JSON.stringify({ currentPassword: form.get("currentPassword"), newPassword: form.get("newPassword") }),
-      })
-      toast.success(data.message)
-      setPwOpen(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not change password")
-    }
-  }
+  return (
+    <section className="overflow-hidden rounded-2xl border border-sage-100 bg-white">
+      <div className="bg-linear-to-br from-[#f8ebd2] via-ivory to-white p-4 sm:p-6">
+        <div className="flex items-center gap-3 sm:gap-5">
+          <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full border-2 border-white bg-sage-800 font-display text-2xl text-ivory ring-1 ring-sage-200 sm:size-18 sm:text-3xl">
+            {initials(user.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="mb-1 text-[10px] font-medium tracking-[.18em] text-gold-deep uppercase sm:text-xs">My account</p>
+            <h1 className="text-[clamp(1.5rem,7.4vw,1.8rem)] leading-none sm:text-4xl">{user.name}</h1>
+          </div>
+          {!editing && <button className={action + " px-1"} onClick={() => setEditing(true)} aria-label="Edit profile"><Pencil size={14} /> Edit</button>}
+        </div>
+        {editing ? (
+          <form onSubmit={save} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className={labelClass}>Full name
+              <input name="name" autoComplete="name" defaultValue={user.name} required minLength={2} maxLength={80} className={fieldClass} />
+            </label>
+            <label className={labelClass}>Phone number
+              <input name="phone" type="tel" autoComplete="tel" defaultValue={user.phone} maxLength={20} className={fieldClass} />
+            </label>
+            <div className="flex flex-wrap gap-2 sm:col-span-2">
+              <button type="submit" className={primary} disabled={pending}>{pending ? "Saving…" : "Save changes"}</button>
+              <button type="button" className={secondary} disabled={pending} onClick={() => setEditing(false)}>Cancel</button>
+            </div>
+          </form>
+        ) : (
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-ink/80 sm:text-sm">
+            <div className="flex min-w-0 items-center gap-2"><Mail size={15} className="shrink-0 text-gold-deep" />{user.email}</div>
+            {user.phone ? <div className="flex items-center gap-2"><Phone size={15} className="text-gold-deep" />{user.phone}</div> : (
+              <button type="button" className="font-medium text-gold-deep underline underline-offset-2" onClick={() => setEditing(true)}>Add phone number</button>
+            )}
+            <Verification verified={user.emailVerified} />
+          </div>
+        )}
+      </div>
+      <nav aria-label="Account shortcuts" className="grid grid-cols-3 divide-x divide-sage-100 border-t border-sage-100 py-3 lg:hidden">
+        {shortcuts.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} className="flex min-h-13 flex-col items-center justify-center gap-1.5 text-[13px] font-medium">
+            <Icon size={20} strokeWidth={1.6} className="text-gold-deep" />{label}
+          </Link>
+        ))}
+      </nav>
+    </section>
+  )
+}
 
-  const defaultAddress = user.addresses.find((a) => a.isDefault) ?? user.addresses[0]
-  const firstName = user.name.split(" ")[0] || user.name
+export default function AccountPage() {
+  const { user } = useAuth()
+  const { products, ready } = useWishlist()
+  if (!user) return null
+  const address = user.addresses.find(a => a.isDefault) ?? user.addresses[0]
 
   return (
-    <div>
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="eyebrow">Account</p>
-          <h1 className="mt-2 text-4xl md:text-5xl">My Account</h1>
-          <p className="mt-2 max-w-xl text-sm text-ink/55">
-            Welcome back to Noor E Derma. Manage your profile, orders, addresses and more.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 rounded-[22px] bg-white px-4 py-3 ring-1 ring-sage-100">
-          <Avatar name={user.name} />
-          <div className="min-w-0">
-            <p className="font-medium">Hi, {firstName}</p>
-            <p className="truncate text-[12px] text-ink/50">{user.email}</p>
-            {user.emailVerified ? (
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                <CheckCircle2 size={12} /> Email Verified
-              </p>
-            ) : (
-              <p className="mt-1 text-[11px] text-amber-800">Verify your email</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-6 grid gap-5 xl:grid-cols-2">
-        <AccountCard>
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg">
-              <UserRound size={18} className="text-gold-deep" /> Account Details
-            </h2>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium text-gold-deep ring-1 ring-gold/30"
-              onClick={() => setEditing((v) => !v)}
-            >
-              <Pencil size={12} /> {editing ? "Cancel" : "Edit"}
-            </button>
-          </div>
-          <form onSubmit={save} className="space-y-3">
-            <label className="grid gap-1.5 sm:grid-cols-[7.5rem_1fr] sm:items-center">
-              <span className="text-[12px] font-medium text-ink/55">Full Name</span>
-              <input name="name" defaultValue={user.name} disabled={!editing} className={fieldClass} />
-            </label>
-            <label className="grid gap-1.5 sm:grid-cols-[7.5rem_1fr] sm:items-center">
-              <span className="text-[12px] font-medium text-ink/55">Email</span>
-              <span className={`${fieldClass} flex items-center justify-between gap-2`}>
-                <span className="truncate">{user.email}</span>
-                {user.emailVerified ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-700">
-                    <CheckCircle2 size={12} /> Verified
-                  </span>
-                ) : null}
-              </span>
-            </label>
-            <label className="grid gap-1.5 sm:grid-cols-[7.5rem_1fr] sm:items-center">
-              <span className="text-[12px] font-medium text-ink/55">Phone</span>
-              <input name="phone" defaultValue={user.phone} disabled={!editing} placeholder="+91" className={fieldClass} />
-            </label>
-            {editing ? (
-              <div className="pt-2">
-                <GoldButton type="submit" size="sm" loading={pending}>
-                  {pending ? "Saving" : "Save Changes"}
-                </GoldButton>
-              </div>
-            ) : null}
-          </form>
+    <>
+      <Profile user={user} />
+      <div className="grid items-start gap-4 sm:gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <AccountCard className="flex flex-col md:self-stretch">
+          <SectionHeading title="Recent orders"><Link className={action} href="/account/orders" aria-label="View all orders">View all <ChevronRight size={14} /></Link></SectionHeading>
+          <OrderList preview />
         </AccountCard>
-
-        <AccountCard>
-          <h2 className="mb-5 flex items-center gap-2 text-lg">
-            <Shield size={18} className="text-gold-deep" /> Password & Security
-          </h2>
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex gap-3">
-                <Lock size={16} className="mt-0.5 text-ink/40" />
-                <div>
-                  <p className="text-sm font-medium">Password</p>
-                  <p className="text-[12px] text-ink/50">Keep your account secure with a strong password.</p>
-                </div>
-              </div>
-              <GoldButton variant="outline" className="px-4 py-2 text-[11px]" onClick={() => setPwOpen((v) => !v)}>
-                Change Password
-              </GoldButton>
-            </div>
-            {pwOpen ? (
-              <form onSubmit={changePassword} className="space-y-2 rounded-2xl bg-[#faf6ec] p-4">
-                <PasswordField name="currentPassword" placeholder="Current password" autoComplete="current-password" className={fieldClass} />
-                <PasswordField name="newPassword" placeholder="New password" autoComplete="new-password" minLength={8} className={fieldClass} />
-                <GoldButton type="submit" className="px-5 py-2 text-[12px]">
-                  Update password
-                </GoldButton>
-              </form>
-            ) : null}
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex gap-3">
-                <Mail size={16} className="mt-0.5 text-ink/40" />
-                <div>
-                  <p className="text-sm font-medium">Email Verification</p>
-                  <p className="text-[12px] text-ink/50">
-                    {user.emailVerified ? "Your email is verified." : "Check your inbox for a verification link."}
-                  </p>
-                </div>
-              </div>
-              {user.emailVerified ? (
-                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-emerald-700">
-                  <CheckCircle2 size={14} /> Verified
-                </span>
-              ) : (
-                <span className="text-[12px] text-amber-800">Pending</span>
-              )}
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex gap-3">
-                <Shield size={16} className="mt-0.5 text-ink/40" />
-                <div>
-                  <p className="text-sm font-medium">Two-Factor Authentication (2FA)</p>
-                  <p className="text-[12px] text-ink/50">Add an extra layer of security to your account.</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={twoFa}
-                onClick={() => {
-                  setTwoFa((v) => !v)
-                  toast("Two-factor authentication will be available at launch.")
-                }}
-                className={`relative h-6 w-11 rounded-full transition ${twoFa ? "gold-fill" : "bg-sage-100"}`}
-              >
-                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${twoFa ? "left-[22px]" : "left-0.5"}`} />
-              </button>
-            </div>
-          </div>
-        </AccountCard>
-      </div>
-
-      <div className="mt-5 grid gap-5 xl:grid-cols-2">
-        <AccountCard>
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-lg">
-              <MapPin size={18} className="text-gold-deep" /> Addresses
-            </h2>
-            <Link href="/account/addresses" className="inline-flex items-center gap-1 text-[12px] font-medium text-gold-deep">
-              <Plus size={12} /> Add Address
+        <div className="min-w-0 space-y-4 sm:space-y-5">
+          <AccountCard>
+            <SectionHeading title="Delivery address">
+              <Link href="/account/addresses" className={action}>{address ? "Manage" : "Add"} <ChevronRight size={14} /></Link>
+            </SectionHeading>
+            {address ? <AddressText address={address} /> : <p className="text-sm text-ink/70">Save an address for faster checkout.</p>}
+          </AccountCard>
+          <AccountCard className="divide-y divide-sage-100 py-1 sm:py-1">
+            <Link href="/account/security" className="flex min-h-15 items-center gap-3 py-3">
+              <ShieldCheck className="shrink-0 text-gold-deep" size={19} />
+              <span className="flex-1 text-sm font-medium">Password &amp; security</span><ChevronRight size={16} />
             </Link>
-          </div>
-          {defaultAddress ? (
-            <div className="rounded-2xl bg-[#faf6ec] p-4">
-              {defaultAddress.isDefault ? (
-                <span className="mb-2 inline-flex rounded-full bg-white px-2.5 py-1 text-[10px] font-medium tracking-wide text-gold-deep uppercase ring-1 ring-gold/20">
-                  Default
-                </span>
-              ) : null}
-              <p className="font-medium">{defaultAddress.name}</p>
-              <p className="mt-1 text-sm leading-relaxed text-ink/60">
-                {defaultAddress.line1}
-                {defaultAddress.line2 ? `, ${defaultAddress.line2}` : ""}
-                <br />
-                {defaultAddress.city}, {defaultAddress.state} – {defaultAddress.pincode}
-              </p>
-              <p className="mt-2 text-[12px] text-ink/50">{defaultAddress.phone}</p>
-            </div>
-          ) : (
-            <p className="text-sm text-ink/50">No addresses yet. Add one for faster checkout.</p>
-          )}
-        </AccountCard>
-
-        <AccountCard className="overflow-hidden">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="text-lg">Recent Orders</h2>
-            <Link href="/account/orders" className="text-[12px] font-medium text-gold-deep">
-              View All Orders →
+            <Link href="/account/help" className="flex min-h-15 items-center gap-3 py-3">
+              <Headphones className="shrink-0 text-gold-deep" size={19} />
+              <span className="flex-1 text-sm font-medium">Help &amp; support</span><ChevronRight size={16} />
             </Link>
-          </div>
-          {orders == null ? (
-            <InlineBusy label="Loading orders" />
-          ) : orders.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-left text-sm">
-                <thead className="text-[11px] tracking-wide text-ink/40 uppercase">
-                  <tr>
-                    <th className="pb-2 font-medium">Order</th>
-                    <th className="pb-2 font-medium">Items</th>
-                    <th className="pb-2 font-medium">Total</th>
-                    <th className="pb-2 font-medium">Status</th>
-                    <th className="pb-2 font-medium">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orders.slice(0, 4).map((o) => {
-                    const first = o.lines?.[0]
-                    const extra = (o.lines?.length ?? 0) - 1
-                    return (
-                      <tr key={o._id} className="border-t border-sage-50">
-                        <td className="py-3">
-                          <Link href={`/account/orders/${o.orderNumber}`} className="font-medium hover:underline">
-                            #{o.orderNumber}
-                          </Link>
-                        </td>
-                        <td className="py-3">
-                          <div className="flex items-center gap-2">
-                            {first?.image ? (
-                              <img src={first.image} alt="" className="h-9 w-9 rounded-lg object-contain bg-[#faf6ec]" />
-                            ) : null}
-                            <div>
-                              <p className="max-w-[9rem] truncate text-[13px]">{first?.name ?? "Items"}</p>
-                              {extra > 0 ? <p className="text-[11px] text-ink/40">+{extra} more</p> : null}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3 font-medium">{formatINR(o.total)}</td>
-                        <td className="py-3">
-                          <StatusChip status={o.status} />
-                        </td>
-                        <td className="py-3 text-[12px] text-ink/50">{formatDate(o.createdAt)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="text-sm text-ink/50">No orders yet. Your first ritual will land here.</p>
-          )}
-        </AccountCard>
-      </div>
-
-      <AccountCard className="mt-5">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg">
-              <Heart size={18} className="text-gold-deep" /> My Wishlist
-            </h2>
-            <p className="mt-1 text-[12px] text-ink/65">Your saved products for later ({wishlist.length} items)</p>
-          </div>
-          <Link href="/account/wishlist" className="text-[12px] font-medium text-gold-deep">
-            View Wishlist →
-          </Link>
+          </AccountCard>
         </div>
-        {!wishlistReady ? (
-          <InlineBusy label="Loading wishlist" />
-        ) : wishlist.length ? (
+      </div>
+      <AccountCard>
+        <SectionHeading title="My wishlist">
+          <Link className={action} href="/account/wishlist">View all {ready && products.length > 0 ? "(" + products.length + ")" : ""} <ChevronRight size={14} /></Link>
+        </SectionHeading>
+        {!ready ? <RowsSkeleton label="Loading wishlist" count={1} /> : products.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {wishlist.slice(0, 3).map((p) => (
-              <li key={p.slug}>
-                <Link href={`/product/${p.slug}`} className="flex items-center gap-3 rounded-2xl bg-[#faf6ec] p-3">
-                  <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white">
-                    <img src={thumbSrc(p.images)} alt={p.name} className="h-full w-full object-contain p-1" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-pcard !text-[15px] leading-tight">{p.name}</p>
-                    <p className="mt-1 text-sm font-medium">{formatINR(p.price)}</p>
-                  </div>
+            {products.slice(0, 3).map(product => (
+              <li key={product.slug}>
+                <Link href={"/product/" + product.slug} className="flex items-center gap-3 rounded-xl bg-[#fcfaf6] p-2.5">
+                  <img src={thumbSrc(product.images) || undefined} alt="" className="size-16 shrink-0 rounded-lg object-contain" />
+                  <span className="text-sm font-medium">{product.name}<span className="mt-1 block text-ink/75">{formatINR(product.price)}</span></span>
                 </Link>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-ink/50">Nothing saved yet. Tap the heart on a product to keep it here.</p>
-        )}
+        ) : <p className="text-sm text-ink/70">Tap the heart on a product to save it here.</p>}
       </AccountCard>
-    </div>
+    </>
   )
 }

@@ -12,6 +12,7 @@ export const POST = withHandler(async (request) => {
   await cart.save()
   const serialized = await serializeCart(cart)
   const totals = await quoteTotals(serialized.subtotal, cart.couponCode, user ? String(user._id) : undefined)
+  if (!body.code.trim()) return json({ totals, message: "Coupon removed" })
   if (!totals.couponCode) {
     cart.couponCode = ""
     await cart.save()

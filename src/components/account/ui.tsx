@@ -1,14 +1,65 @@
 "use client"
 
+import { CheckCircle2, type LucideIcon } from "lucide-react"
+import type { PublicAddress } from "@/lib/auth/types"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/cn"
 
 export const fieldClass =
-  "w-full rounded-xl bg-[#faf6ec] px-3.5 py-2.5 text-sm text-ink outline-none ring-1 ring-sage-100/80 placeholder:text-ink/35 focus:ring-gold/40 disabled:opacity-70"
+  "block min-h-11 w-full min-w-0 rounded-xl border border-sage-200 bg-white px-3 py-2 text-base font-normal text-ink outline-none focus:border-gold-deep focus:ring-2 focus:ring-gold/15 sm:text-sm"
+export const labelClass = "grid min-w-0 gap-1.5 text-[13px] font-medium text-ink/80"
+export const primary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sage-800 px-5 text-sm font-medium text-white hover:bg-ink disabled:opacity-60"
+export const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-sage-200 bg-white px-4 text-sm font-medium hover:bg-ivory disabled:opacity-60"
+export const action = "inline-flex min-h-11 shrink-0 items-center justify-center gap-1 text-[13px] font-medium text-gold-deep hover:underline disabled:opacity-60"
+
+export function AccountTitle({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-4xl leading-tight sm:text-[2.65rem]">{title}</h1>
+      {children}
+    </div>
+  )
+}
+
+export function SectionHeading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-2">
+      <h2 className="text-2xl leading-tight">{title}</h2>
+      {children}
+    </div>
+  )
+}
+
+export function Verification({ verified }: { verified: boolean }) {
+  return verified ? (
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-800"><CheckCircle2 size={14} /> Email verified</span>
+  ) : <span className="text-xs font-medium text-amber-800">Email verification pending</span>
+}
+
+export function AddressText({ address }: { address: PublicAddress }) {
+  return (
+    <address className="text-sm leading-relaxed not-italic">
+      <p className="font-medium">{address.name}</p>
+      <p className="mt-1 text-ink/75">{[address.line1, address.line2].filter(Boolean).join(", ")}<br />
+        {address.city}, {address.state} {address.pincode}</p>
+      <p className="mt-2 text-ink/75">{address.phone}</p>
+    </address>
+  )
+}
+
+export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-4 py-9 text-center">
+      <span className="grid size-14 place-items-center rounded-full bg-ivory text-gold-deep"><Icon size={24} strokeWidth={1.5} /></span>
+      <h2 className="text-2xl">{title}</h2>
+      {children}
+    </div>
+  )
+}
 
 export function AccountCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-[22px] bg-white p-5 ring-1 ring-sage-100/90 md:p-6", className)}>
+    <section className={cn("min-w-0 rounded-2xl border border-sage-100 bg-white p-4 sm:p-6", className)}>
       {children}
     </section>
   )
@@ -36,7 +87,10 @@ export function orderLabel(status: string) {
   if (status === "shipped") return "Shipped"
   if (status === "cancelled") return "Cancelled"
   if (status === "refunded") return "Refunded"
-  if (status === "pending_payment") return "Pending"
+  if (status === "pending_payment") return "Payment pending"
+  if (status === "packed") return "Packed"
+  if (status === "confirmed") return "Confirmed"
+  if (status === "paid") return "Paid"
   return "Processing"
 }
 
@@ -52,15 +106,6 @@ export function StatusChip({ status }: { status: string }) {
   return (
     <span className={cn("inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium", orderTone(status))}>
       {orderLabel(status)}
-    </span>
-  )
-}
-
-export function Avatar({ name, size = "md" }: { name?: string; size?: "sm" | "md" | "lg" }) {
-  const box = size === "lg" ? "h-16 w-16 text-lg" : size === "sm" ? "h-9 w-9 text-[11px]" : "h-14 w-14 text-sm"
-  return (
-    <span className={cn("grid shrink-0 place-items-center rounded-full gold-fill font-medium text-white", box)}>
-      {initials(name)}
     </span>
   )
 }

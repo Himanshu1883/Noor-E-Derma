@@ -3,6 +3,7 @@
 import { ArrowLeft, ArrowRight, BadgeCheck, ShoppingBag } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
+import { CardsSkeleton } from "@/components/Skeleton"
 import { useCart } from "@/context/CartContext"
 import { useUI } from "@/context/UIContext"
 import type { Product } from "@/data/products"
@@ -62,15 +63,15 @@ function ReviewCard({ review, product }: { review: MediaReview; product: Item })
   )
 }
 
-export function Reviews({ productSlug }: { productSlug?: string }) {
-  const [feed, setFeed] = useState<Feed>()
+export function Reviews({ productSlug, instant = false }: { productSlug?: string; instant?: boolean }) {
+  const [feed, setFeed] = useState<Feed | null>()
   const track = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ start: true, end: true })
   useEffect(() => {
     let active = true
     setFeed(undefined)
     void api<Feed>("/api/reviews" + (productSlug ? "?product=" + encodeURIComponent(productSlug) : ""))
-      .then(data => { if (active) setFeed(data) }).catch(() => {})
+      .then(data => { if (active) setFeed(data) }).catch(() => { if (active) setFeed(null) })
     return () => { active = false }
   }, [productSlug])
 
@@ -116,6 +117,11 @@ export function Reviews({ productSlug }: { productSlug?: string }) {
     }
   }, [feed])
 
+  if (feed === undefined) return (
+    <div className="mx-auto max-w-7xl px-4 py-10">
+      <CardsSkeleton label="Loading reviews" />
+    </div>
+  )
   if (!feed?.reviews.length) return null
   return (
     <section id="reviews" aria-label="Customer reviews" className="dewy-sage mt-16 py-16 md:py-20">
@@ -128,7 +134,7 @@ export function Reviews({ productSlug }: { productSlug?: string }) {
               className="glass grid size-11 place-items-center rounded-full text-sage-800 hover:bg-white disabled:opacity-40"
               onClick={() => {
                 const el = track.current
-                if (el?.firstElementChild) el.scrollBy({ left: dir * (el.firstElementChild.clientWidth + 16), behavior: "smooth" })
+                if (el?.firstElementChild) el.scrollBy({ left: dir * (el.firstElementChild.getBoundingClientRect().width + 16), behavior: instant ? "instant" : "smooth" })
               }}>{dir < 0 ? <ArrowLeft size={19} /> : <ArrowRight size={19} />}</button>)}
           </div>}
         </div>

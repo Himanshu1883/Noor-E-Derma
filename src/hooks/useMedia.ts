@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 export function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(false)
@@ -42,4 +42,16 @@ export function useShouldRender3D(opts?: { allowNarrow?: boolean }) {
   }, [allowNarrow])
 
   return !reduced && capable && (allowNarrow || wide)
+}
+
+const phoneQuery = "(max-width: 767.98px)"
+
+function subscribePhone(onChange: () => void) {
+  const media = window.matchMedia(phoneQuery)
+  media.addEventListener("change", onChange)
+  return () => media.removeEventListener("change", onChange)
+}
+
+export function usePhoneViewport() {
+  return useSyncExternalStore(subscribePhone, () => window.matchMedia(phoneQuery).matches, () => null)
 }

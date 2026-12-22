@@ -1,5 +1,6 @@
 "use client"
 
+import { RowsSkeleton } from "@/components/Skeleton"
 import type { ReactNode } from "react"
 import { cn } from "@/lib/cn"
 
@@ -161,16 +162,5 @@ export function initials(name?: string) {
 }
 
 export function AdminBusy({ label = "Loading" }: { label?: string }) {
-  return (
-    <div className="mt-8">
-      <p className="mb-3 inline-flex items-center gap-2 text-[13px] text-ink/75">
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ink/20 border-t-ink/70" />
-        {label}
-      </p>
-      <div className="space-y-3">
-        <div className="h-24 animate-pulse rounded-[24px] bg-white ring-1 ring-sage-100" />
-        <div className="h-40 animate-pulse rounded-[24px] bg-white ring-1 ring-sage-100" />
-      </div>
-    </div>
-  )
+  return <RowsSkeleton label={label} />
 }
