@@ -1,21 +1,15 @@
 "use client"
 
-import { Leaf, Sparkles, Users } from "lucide-react"
 import { useEffect, useRef } from "react"
 import { Droplet } from "@/components/Bubbles"
 import { GoldSwirl } from "@/components/GoldSwirl"
 import { Marquee } from "@/components/Marquee"
+import { brandIntro } from "@/data/brandIntro"
 import { gsap, registerGsap } from "@/lib/gsap"
 
 const marquee = ["Dermatologically inspired", "Glow", "Confidence", "Glutathione", "Kojic Acid", "Niacinamide", "Aloe Vera", "Face & Body", "Men & Women"]
 
-const statement = "Noor means light. We bring it back to your skin."
-
-const pillars = [
-  { icon: Sparkles, title: "Dermat-inspired", sub: "Actives you can name" },
-  { icon: Leaf, title: "Face & Body", sub: "One ritual, everywhere" },
-  { icon: Users, title: "Men & Women", sub: "Glow has no gender" },
-]
+const statement = [brandIntro.lead, brandIntro.accent, brandIntro.message].join(" ")
 
 export function BrandIntro() {
   const ref = useRef<HTMLElement>(null)
@@ -52,14 +46,14 @@ export function BrandIntro() {
             {statement.split(" ").map((w, i) => (
               <span
                 key={i}
-                className={`intro-word inline-block pr-[0.25em] ${w.startsWith("light") ? "gold-text italic" : ""}`}
+                className={`intro-word inline-block pr-[0.25em] ${w === brandIntro.accent ? "gold-text italic" : ""}`}
               >
                 {w}
               </span>
             ))}
           </h2>
           <div className="mx-auto mt-12 grid max-w-3xl gap-3 sm:grid-cols-3">
-            {pillars.map(({ icon: Icon, title, sub }) => (
+            {brandIntro.pillars.map(({ icon: Icon, title, sub }) => (
               <div key={title} className="flex items-center gap-3 rounded-3xl bg-sage-50 p-3 text-left transition hover:-translate-y-1 hover:bg-sage-100">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sage-600">
                   <Icon size={18} />

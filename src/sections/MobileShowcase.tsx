@@ -5,6 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { useState } from "react"
 import { Molecule } from "@/components/Molecule"
+import { brandIntro } from "@/data/brandIntro"
 import { ASSETS } from "@/data/config"
 import { ingredients } from "@/data/ingredients"
 
@@ -21,6 +22,28 @@ const productLinks: Record<string, string> = {
 }
 
 const eyebrow = "mb-2 text-[11px] font-semibold uppercase tracking-[.18em] text-gold-deep"
+
+export function MobileBrandIntro() {
+  return (
+    <section id="intro" aria-labelledby="intro-heading"
+      className="scroll-mt-16 bg-linear-to-b from-white to-ivory px-2 pt-3 pb-4 text-center text-ink">
+      <div className="mx-auto max-w-lg">
+        <h2 id="intro-heading" className="!text-[clamp(1.6rem,7vw,2rem)]">
+          {brandIntro.lead} <em className="text-gold-deep">{brandIntro.accent}</em>
+        </h2>
+        <p className="mt-0.5 text-[13px] text-ink/75">{brandIntro.message}</p>
+        <ul className="mt-3 grid grid-cols-3 divide-x divide-sage-200">
+          {brandIntro.pillars.map(({ title, sub }) => (
+            <li key={title} className="flex min-w-0 flex-col items-center px-1">
+              <strong className="text-[clamp(.75rem,3.35vw,.95rem)] font-medium">{title}</strong>
+              <span className="mt-0.5 max-w-[14ch] text-[clamp(.75rem,3.1vw,.875rem)] leading-snug text-balance text-ink/70">{sub}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
 
 export function MobileResults() {
   return (

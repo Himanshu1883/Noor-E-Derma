@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { homeFaqs } from "@/data/faq"
 import { NAV_PRIMARY } from "@/data/site"
 import { Reviews } from "@/sections/Reviews"
-import { MobileResults, MobileScience } from "@/sections/MobileShowcase"
+import { MobileBrandIntro, MobileResults, MobileScience } from "@/sections/MobileShowcase"
 import { api } from "@/lib/client"
 import type { Product } from "@/data/products"
 import { CardsSkeleton } from "@/components/Skeleton"
@@ -81,7 +81,7 @@ function ProductSection({ products, guide = false }: { products: Item[]; guide?:
 
 function OrderHelp() {
   return (
-    <nav aria-label="Order help" className="grid grid-cols-3 border-t border-sage-100 bg-ivory px-2 py-4">
+    <nav aria-label="Order help" className="grid grid-cols-3 border-t border-sage-100 bg-ivory px-2 py-2">
       {[
         { href: "/track-order", label: "Track order", icon: PackageSearch },
         { href: "/policies/shipping", label: "Shipping", icon: Truck },
@@ -222,11 +222,11 @@ export function MobileHomePage({ ready }: { ready: boolean }) {
       {products && <ProductSection products={products} guide />}
       <MobileScience />
 
-      <section id="faq" className="mx-auto grid max-w-7xl scroll-mt-20 gap-4 px-4 py-9">
+      <section id="faq" className="mx-auto grid max-w-7xl scroll-mt-20 gap-4 px-4 pt-9 pb-1">
         <h2>Frequently asked questions</h2>
         <div>
           {homeFaqs.map(({ q, a }) => (
-            <details key={q} className="group border-b border-sage-100">
+            <details key={q} className="group border-b border-sage-100 last:border-b-0">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 font-medium [&::-webkit-details-marker]:hidden">
                 {q}<ChevronDown size={18} className="group-open:rotate-180" />
               </summary>
@@ -235,6 +235,7 @@ export function MobileHomePage({ ready }: { ready: boolean }) {
           ))}
         </div>
       </section>
+      <MobileBrandIntro />
       <OrderHelp />
     </main>
   )

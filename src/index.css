@@ -163,8 +163,8 @@ h2 .italic,
 }
 
 /* Thin gold hairlines between editorial sections. */
-[data-theme="a"] main > section + section,
-[data-theme="a"] main > section + div + section {
+[data-theme="a"] main > section + section:not(:where(.store-home > #intro)),
+[data-theme="a"] main > section + div + section:not(:where(.store-home > #intro)) {
   border-top: 1px solid transparent;
   border-image: linear-gradient(90deg, transparent, rgba(184, 134, 11, 0.45), transparent) 1;
 }
