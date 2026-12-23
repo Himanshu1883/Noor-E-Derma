@@ -1,4 +1,5 @@
 import { ASSETS } from "@/data/config"
+import { productDemos } from "@/data/productDemos"
 import type { Product as StoreProduct } from "@/data/products"
 import { getCatalog } from "@/data/products"
 import { connectDb, dbReady } from "@/lib/db"
@@ -10,21 +11,22 @@ const TAN_RESULTS = {
   contain: true as const,
 }
 
-function withTanResults<T extends { slug: string; images: StoreProduct["images"] }>(product: T): T {
-  if (product.slug !== "tan-eraser") return product
-  if (
-    product.images.some((img) => {
-      const src = decodeURI(img.src)
-      return img.src === TAN_RESULTS.src || src.includes("Before and After Glow")
-    })
-  ) {
-    return product
+function withProductMedia<T extends Pick<StoreProduct, "slug" | "images">>(product: T): T {
+  const { slug } = product
+  if (slug !== "tan-eraser" && slug !== "daily-detox-face-wash") return product
+  const demo = productDemos[slug]
+  // The original unboxing shows the full kit. Keep it off the standalone product.
+  const images = product.images.filter(image =>
+    image.src !== demo.src && !(slug === "tan-eraser" && image.src === ASSETS.videoTan),
+  )
+  let insertAt = 1
+  if (slug === "tan-eraser") {
+    const results = images.findIndex(({ src }) => src === TAN_RESULTS.src || src.replaceAll("%20", " ").includes("Before and After Glow"))
+    if (results < 0) images.splice(1, 0, TAN_RESULTS)
+    insertAt = results < 0 ? 2 : results + 1
   }
-  const rest = product.images
-  return {
-    ...product,
-    images: rest.length ? [rest[0], TAN_RESULTS, ...rest.slice(1)] : [TAN_RESULTS],
-  }
+  images.splice(insertAt, 0, demo)
+  return { ...product, images }
 }
 
 export function availableStock(doc: Pick<ProductDoc, "stock" | "reserved">) {
@@ -83,14 +85,14 @@ function mapStoreProduct(doc: ProductDoc): StoreProduct & { stock: number; sku: 
 }
 
 export function toStoreProduct(doc: ProductDoc): StoreProduct & { stock: number; sku: string; lowStock: boolean } {
-  return withTanResults(mapStoreProduct(doc))
+  return withProductMedia(mapStoreProduct(doc))
 }
 
 export async function listLiveProducts() {
-  if (!dbReady()) return getCatalog().map((p) => withTanResults({ ...p, stock: 50, sku: p.id.toUpperCase(), lowStock: false }))
+  if (!dbReady()) return getCatalog().map((p) => ({ ...p, stock: 50, sku: p.id.toUpperCase(), lowStock: false }))
   await connectDb()
   const docs = await Product.find({ active: true }).sort({ createdAt: 1 })
-  if (!docs.length) return getCatalog().map((p) => withTanResults({ ...p, stock: 50, sku: p.id.toUpperCase(), lowStock: false }))
+  if (!docs.length) return getCatalog().map((p) => ({ ...p, stock: 50, sku: p.id.toUpperCase(), lowStock: false }))
   return docs.map(toStoreProduct)
 }
 

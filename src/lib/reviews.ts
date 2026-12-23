@@ -1,3 +1,4 @@
+import { productDemos } from "@/data/productDemos"
 import { reviews } from "@/data/reviews"
 import { connectDb } from "@/lib/db"
 import { Product } from "@/models/Product"
@@ -20,15 +21,21 @@ export async function reviewCollection() {
 async function allReviews() {
   const collection = await reviewCollection()
   const saved = await collection.find().sort({ _id: -1 }).toArray()
-  const tan = await Product.findOne({ slug: "tan-eraser" }).select("_id")
-  if (!tan) return saved
-  const defaults: MediaReview[] = [
-    { _id: "tan-video", productId: String(tan._id), placement: "both", verified: true,
-      src: "/assets/review-results.mp4", poster: "/assets/review-poster.webp", video: true },
-  ]
+  const products = await Product.find({ slug: { $in: Object.keys(productDemos) } }).select("_id slug")
+  const defaults: MediaReview[] = []
+  // Each demo already appears in its product gallery. Only add it to the home carousel here.
+  for (const [slug, demo] of Object.entries(productDemos)) {
+    const product = products.find(item => item.slug === slug)
+    if (!product) continue
+    defaults.push({ _id: slug + "-demo", productId: String(product._id), placement: "home",
+      verified: false, src: demo.src, poster: demo.poster, video: true })
+  }
+  const tan = products.find(item => item.slug === "tan-eraser")
+  if (tan) defaults.push({ _id: "tan-video", productId: String(tan._id), placement: "both", verified: true,
+    src: "/assets/review-results.mp4", poster: "/assets/review-poster.webp", video: true })
   for (const review of reviews) {
     const src = review.beforeImage || review.image
-    if (review.productId === "tan-eraser" && src) {
+    if (tan && review.productId === "tan-eraser" && src) {
       defaults.push({ _id: review.id, productId: String(tan._id), placement: "both",
         verified: review.verified, src, second: review.afterImage, video: false })
     }

@@ -4,6 +4,7 @@
  */
 
 import { ASSETS, BUNDLE } from "@/data/config"
+import { productDemos } from "@/data/productDemos"
 
 export type ProductImage = {
   src: string
@@ -94,7 +95,7 @@ export const tanEraser: Product = {
       alt: "Tan Eraser before and after — visible results for brighter, even-toned skin",
       contain: true,
     },
-    { src: ASSETS.videoTan, alt: "Tan Eraser video", type: "video", poster: ASSETS.cardTan },
+    productDemos["tan-eraser"],
     { src: ASSETS.hero1, alt: "Tan Eraser on a marble counter", position: "42% center" },
     { src: ASSETS.cardTan, alt: "Tan Eraser key actives detail", position: "50% 52%", scale: 1.9 },
   ],
@@ -147,6 +148,7 @@ export const dailyDetox: Product = {
   reviewCount: 96,
   images: [
     { src: ASSETS.cardDetox, alt: "Noor E Derma Daily Detox Face Wash box" },
+    productDemos["daily-detox-face-wash"],
     { src: ASSETS.hero1, alt: "Daily Detox on a marble counter", position: "80% center" },
     { src: ASSETS.cardDetox, alt: "Daily Detox key actives detail", position: "40% 64%", scale: 1.9 },
   ],
