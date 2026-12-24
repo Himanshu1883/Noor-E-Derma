@@ -4,6 +4,7 @@ import { ArrowRight, Headphones, PackageSearch, Truck } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { NAV_PRIMARY } from "@/data/site"
+import { useStoreMedia } from "@/hooks/useStoreMedia"
 import { Reviews } from "@/sections/Reviews"
 import { Ingredients } from "@/sections/Ingredients"
 import { MobileBrandIntro, MobileResults } from "@/sections/MobileShowcase"
@@ -168,6 +169,7 @@ function FeaturedProducts() {
 }
 
 export function MobileHomePage({ ready }: { ready: boolean }) {
+  const media = useStoreMedia(undefined, ready)
   const products = useCollection(ready)
   const singles = products?.filter(product => !sets.some(set => set.slug === product.slug))
   return (
@@ -188,8 +190,9 @@ export function MobileHomePage({ ready }: { ready: boolean }) {
         <Collection products={singles?.length ? singles : products} />
       </section>
 
+      <Reviews items={media?.videos} videos />
       <MobileResults />
-      {ready && <Reviews instant />}
+      <Reviews items={media?.results} />
       {products && !!singles?.length && <ProductSection products={products} />}
       <Ingredients />
       <MobileBrandIntro />

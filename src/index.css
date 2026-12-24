@@ -408,32 +408,6 @@ h2 .italic,
   mask-image: linear-gradient(90deg, transparent, black 13%);
 }
 .store-home .home-kit h2 { font-size: min(6.9vw, 3.25rem); line-height: 1.03; }
-.store-home #reviews {
-  margin: 0;
-  padding-block: 1.75rem;
-  background: #fbf6ee;
-  scroll-margin-top: 5rem;
-}
-.store-home #reviews > div > div:first-child { margin-bottom: 1rem; }
-.store-home #reviews h2 span { color: inherit; font-style: normal; background: none; -webkit-text-fill-color: currentColor; }
-.store-home #reviews article {
-  background: white;
-  border-radius: 1rem;
-  box-shadow: none;
-  backdrop-filter: none;
-  max-width: none;
-}
-.store-home #reviews article > div:first-child {
-  width: 100%;
-  max-height: min(54svh, 26rem);
-  border-radius: .65rem;
-}
-.store-home #reviews article img { object-fit: contain; }
-.store-home #reviews article button { border-radius: .5rem; }
-@media (width < 40rem) {
-  .store-home #reviews > div { padding-inline: 1rem; max-width: 26rem; }
-  .store-home #reviews article { width: 100%; }
-}
 @media (width < 48rem) and (height < 46rem) {
   .home-banner { aspect-ratio: auto; height: clamp(8rem, 24svh, 11rem); }
   .home-banner h1 { font-size: min(8vw, 5svh); }

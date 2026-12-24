@@ -19,6 +19,7 @@ import type { Product } from "@/data/products"
 import { api } from "@/lib/client"
 import { formatINR, savePercent } from "@/lib/format"
 import { bonusUnits, lineSummary, offerLabel } from "@/lib/offers"
+import { useStoreMedia } from "@/hooks/useStoreMedia"
 import { Reviews } from "@/sections/Reviews"
 
 type Item = Product & { stock: number }
@@ -157,7 +158,7 @@ function Purchase({ product }: { product: Item }) {
           <button disabled={disabled} onClick={() => purchase(true)} className="min-h-12 rounded-lg border border-sage-800 text-sm font-medium disabled:opacity-50">Buy Now</button>
         </div>
       </div>
-      {sticky && <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-sage-100 bg-white px-4 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))]">
+      {sticky && <div className="product-sticky-cart fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-sage-100 bg-white px-4 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))]">
         <div className="min-w-0">
           <p className="truncate text-xs text-ink/75">{product.name}</p>
           <strong className="text-sm">{formatINR(product.price * qty)}</strong>
@@ -170,6 +171,7 @@ function Purchase({ product }: { product: Item }) {
 }
 
 function Details({ product }: { product: Item }) {
+  const media = useStoreMedia(product.slug)
   return (
     <>
       <section className="px-4 py-7">
@@ -190,6 +192,7 @@ function Details({ product }: { product: Item }) {
         <div className="mt-5"><TrustBadges /></div>
       </section>
 
+      <Reviews items={media?.videos} videos floating />
       {!!product.benefits.length && <section className="bg-[#fbf6ee] px-4 py-7">
         <h2>What it does</h2>
         <ul className="mt-3 divide-y divide-sage-100">
@@ -202,7 +205,7 @@ function Details({ product }: { product: Item }) {
       </section>}
 
       <ProductGuide product={product} />
-      <Reviews productSlug={product.slug} instant />
+      <Reviews items={media?.results} />
 
       <ProductFaq product={product} />
     </>

@@ -1,0 +1,146 @@
+.store-reels {
+  margin: 0 auto;
+  padding: clamp(1.5rem, 4vw, 4rem) 1rem;
+  max-width: 74rem;
+  scroll-margin-top: 6rem;
+}
+.store-reels h2 {
+  margin-bottom: clamp(1rem, 2vw, 1.75rem);
+  font-size: clamp(1.75rem, 4vw, 3.25rem);
+  line-height: 1.1;
+  text-align: center;
+}
+.reel-track {
+  --width: clamp(9rem, min(52vw, 28svh), 17.5rem);
+  --step: calc(100% + clamp(.75rem, 3vw, 1.25rem));
+  position: relative;
+  display: grid;
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip;
+  touch-action: pan-y pinch-zoom;
+}
+.reel-card {
+  grid-area: 1/1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: var(--width);
+  transform: translateX(calc(var(--offset, 0) * var(--step)));
+}
+.reel-card[data-offset="-2"] { --offset: -2; }
+.reel-card[data-offset="-1"] { --offset: -1; }
+.reel-card[data-offset="1"] { --offset: 1; }
+.reel-card[data-offset="2"] { --offset: 2; }
+.reel-card[data-active="false"] .reel-media {
+  opacity: .65;
+  transform: scale(.96, .91);
+}
+.reel-media {
+  background: #f8efe0;
+  aspect-ratio: 20 / 33;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: .8rem;
+}
+.reel-track[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.625rem, 2vw, 1.25rem);
+  max-width: 36.25rem;
+  margin-inline: auto;
+}
+.reel-track[data-count="2"] .reel-card {
+  grid-area: auto;
+  width: 100%;
+  transform: none;
+  opacity: 1;
+}
+.reel-track[data-count="2"] .reel-media { transform: none; opacity: 1; }
+.reel-info {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex: 1;
+  padding: .65rem .125rem;
+  min-width: 0;
+  font-size: clamp(.78rem, 1.4vw, .925rem);
+  text-align: left;
+}
+.reel-info img {
+  width: clamp(2.4rem, 12vw, 3.65rem);
+  aspect-ratio: 1;
+  flex: none;
+  object-fit: contain;
+  border-radius: .625rem;
+  border: 1px solid #dcd6ca;
+  background: white;
+}
+.reel-arrow {
+  position: absolute;
+  top: calc(var(--width) * .825);
+  transform: translateY(-50%);
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: .8rem;
+  background: rgb(255 255 255 / .94);
+  box-shadow: 0 2px 10px #28190026;
+}
+.reel-arrow[data-dir="-1"] { left: .25rem; }
+.reel-arrow[data-dir="1"] { right: .25rem; }
+.reel-bubble {
+  position: fixed;
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  right: 1rem;
+  z-index: 35;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 2px 15px #28190038;
+}
+.reel-bubble span,
+main:has(.store-reels[data-visible="true"]) .product-sticky-cart { display: none; }
+.reel-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #100d09ed;
+  color: white;
+  overscroll-behavior: contain;
+}
+.reel-dialog::backdrop { background: black; }
+.reel-viewer {
+  display: flex;
+  flex-direction: column;
+  margin: auto;
+  height: 100%;
+  max-width: 30rem;
+  background: black;
+  padding-block: env(safe-area-inset-top) max(.85rem, env(safe-area-inset-bottom));
+}
+.reel-dialog .reel-cart { background: white; color: #241909; }
+.reel-dialog .reel-info span { color: #9ce3b3; }
+@media (width < 48rem) {
+  .reel-card[data-offset="-2"], .reel-card[data-offset="2"] { display: none; }
+  .reel-track:not([data-count="2"]) .reel-card[data-active="false"] > :not(.reel-media) { visibility: hidden; }
+  .reel-arrow { border-radius: 50%; }
+  .reel-track:not([data-count="2"]) .reel-card[data-active="false"] .reel-media span { display: none; }
+  .reel-track[data-count="2"] .reel-info img { width: clamp(1.75rem, 9vw, 2.75rem); }
+  .reel-track[data-count="2"] .reel-info { font-size: .75rem; gap: .35rem; }
+}
+@media (width >= 48rem) {
+  .reel-card:hover .reel-media, .reel-card:focus-within .reel-media { opacity: 1; }
+  .reel-arrow[data-dir="-1"] { left: 1.1rem; }
+  .reel-arrow[data-dir="1"] { right: 1.1rem; }
+}
+@media (height < 32rem) {
+  .reel-viewer { flex-direction: row; max-width: 58rem; }
+  .reel-viewer > div:last-child { width: 40%; align-self: center; }
+  .reel-bubble { display: none; }
+}

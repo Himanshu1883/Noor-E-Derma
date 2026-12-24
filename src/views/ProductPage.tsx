@@ -14,6 +14,7 @@ import { ProductFaq, ProductGuide, ProductGuideLinks } from "@/components/Produc
 import { ProductCard } from "@/components/ProductCard"
 import { playProductVideo, ProductVideo } from "@/components/ProductVideo"
 import { QuantityStepper } from "@/components/QuantityStepper"
+import { useStoreMedia } from "@/hooks/useStoreMedia"
 import { Reviews } from "@/sections/Reviews"
 import { StarRating } from "@/components/StarRating"
 import { StickyAtcBar } from "@/components/StickyAtcBar"
@@ -69,6 +70,7 @@ export function ProductPage({ slug }: { slug: string }) {
 }
 
 function DesktopProductPage({ slug, live }: { slug: string; live?: Product | null }) {
+  const media = useStoreMedia(slug)
   const fallback = getDetailProduct(slug)
   const product = useMemo(() => live ? { ...fallback, ...live } : fallback, [live, fallback])
   const { add } = useCart()
@@ -295,7 +297,8 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
         </div>
       </div>
 
-      <section className="mx-auto min-w-0 max-w-7xl overflow-x-clip px-5 pt-24 md:px-8">
+      <Reviews items={media?.videos} videos floating />
+      <section className="mx-auto min-w-0 max-w-7xl overflow-x-clip px-5 pt-8 md:px-8">
         <SectionTitle eyebrow="Benefits" title="What it" accent="does" />
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {product.benefits.map((b, i) => {
@@ -321,7 +324,7 @@ function DesktopProductPage({ slug, live }: { slug: string; live?: Product | nul
       </section>
 
       <ProductGuide product={product} />
-      <Reviews productSlug={product.slug} />
+      <Reviews items={media?.results} />
 
       <ProductFaq product={product} />
 
